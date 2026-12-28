@@ -1,9 +1,53 @@
 (() => {
+  'use strict';
+
   const CFG = window.DAY_CONFIG;
-  const VOICE_CLIPS = window.VOICE_CLIPS || {};
+  const VOICE_CLIPS = Object.assign({}, window.VOICE_CLIPS || {}, window.SHAPE_CLIPS || {});
   const AUTO_NEXT_DELAY_MS = 3000;
   const REMIND_DELAY_MS = 5000;
   const CHOICE_COUNT = CFG.choiceCount || (CFG.day >= 10 ? 4 : 3);
+  const DAY_PAD = String(CFG.day).padStart(2, '0');
+  const PORTAL_STORAGE_KEY = 'vuon_toan_su_chin_60days_v1';
+  const DAY1_STORAGE_KEY = 'vuon_toan_su_chin_v1';
+  const DAY_STORAGE_KEY = `vuon_toan_su_chin_ngay_${DAY_PAD}`;
+
+  // Date calculation synchronized with lich-60-ngay.js (Day 1 = 28/12/2026)
+  const WEEKDAYS_LONG = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+  const START_DATE = new Date(2026, 11, 28 + (CFG.day - 1));
+  const DATE_LABEL = `${WEEKDAYS_LONG[START_DATE.getDay()]}, ${String(START_DATE.getDate()).padStart(2, '0')}/${String(START_DATE.getMonth() + 1).padStart(2, '0')}/${START_DATE.getFullYear()}`;
+  const DATE_SHORT = `${String(START_DATE.getDate()).padStart(2, '0')}/${String(START_DATE.getMonth() + 1).padStart(2, '0')}/${START_DATE.getFullYear()}`;
+
+  // Read shared preferences (childName, voiceOn, musicOn) synced with index.html & ngay-01.html
+  function readSharedPrefs() {
+    let childName = 'Su Chin';
+    let voiceOn = true;
+    let musicOn = true;
+    try {
+      const r1 = localStorage.getItem(DAY1_STORAGE_KEY);
+      if (r1) {
+        const p1 = JSON.parse(r1);
+        if (typeof p1.childName === 'string' && p1.childName.trim()) childName = p1.childName.trim();
+        if (typeof p1.voiceOn === 'boolean') voiceOn = p1.voiceOn;
+        if (typeof p1.musicOn === 'boolean') musicOn = p1.musicOn;
+      }
+    } catch (e) {}
+    try {
+      const rp = localStorage.getItem(PORTAL_STORAGE_KEY);
+      if (rp) {
+        const pp = JSON.parse(rp);
+        if (typeof pp.childName === 'string' && pp.childName.trim()) childName = pp.childName.trim();
+        if (typeof pp.voiceOn === 'boolean') voiceOn = pp.voiceOn;
+      }
+    } catch (e) {}
+    return { childName, voiceOn, musicOn };
+  }
+
+  const SHARED = readSharedPrefs();
+  function getChildName() { return SHARED.childName || 'Su Chin'; }
+  function pText(str) {
+    const cname = getChildName();
+    return cname === 'Su Chin' ? str : String(str).replace(/Su Chin/g, cname);
+  }
 
   const PARTS_META = [
     { id: 1, short: '1. Khởi động', icon: '🌱' },
@@ -12,6 +56,41 @@
     { id: 4, short: '4. Thử thách', icon: '🎯' },
     { id: 5, short: '5. Tổng kết', icon: '🏆' }
   ];
+
+  // Progress persistence synced with index.html (totalStages = 3: Parts 1, 2, 4)
+  function loadDayCompletedStages() {
+    try {
+      const raw = localStorage.getItem(DAY_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed.completedStages)) return parsed.completedStages.slice();
+      }
+    } catch (e) {}
+    return [];
+  }
+
+  const completedPartsSet = new Set(loadDayCompletedStages());
+  function saveDayProgress(dayCompleted = false, stats = null) {
+    try {
+      const prevRaw = localStorage.getItem(DAY_STORAGE_KEY);
+      const prev = prevRaw ? JSON.parse(prevRaw) : {};
+      const payload = Object.assign({}, prev, {
+        day: CFG.day,
+        totalStages: 3,
+        completedStages: Array.from(completedPartsSet).sort((a, b) => a - b),
+        dayCompleted: Boolean(dayCompleted || prev.dayCompleted || completedPartsSet.size >= 3),
+        updatedAt: new Date().toISOString()
+      });
+      if (stats) {
+        payload.firstTryRight = stats.right;
+        payload.totalQuestions = stats.total;
+      }
+      localStorage.setItem(DAY_STORAGE_KEY, JSON.stringify(payload));
+      if (payload.dayCompleted) {
+        localStorage.setItem(`suchin_day_${DAY_PAD}_done`, '1');
+      }
+    } catch (e) {}
+  }
 
   function randInt(a, b) { return Math.floor(Math.random() * (b - a + 1)) + a; }
   function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
@@ -42,6 +121,9 @@
     return shuffle(Array.from(s));
   }
 
+  // Unique ID counter for SVG gradients (prevents ID collision when multiple 3D cards render simultaneously)
+  let svgUid = 0;
+
   function renderTenFrameHtml(n, highlightFrom = 99) {
     let cells = '';
     for (let i = 0; i < 10; i++) {
@@ -60,13 +142,13 @@
     let html = '<div class="flex flex-wrap items-end justify-center gap-3 p-3 rounded-3xl bg-white/90 border-3 border-amber-300 shadow-md">';
     for (let i = 0; i < tens; i++) {
       html += `<div class="flex flex-col items-center px-2.5 py-2 rounded-2xl bg-gradient-to-b from-amber-200 to-amber-300 border-2 border-amber-500 shadow">
-        <div class="grid grid-cols-2 gap-0.5">${Array.from({length: 10}).map(() => '<span class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></span>').join('')}</div>
+        <div class="grid grid-cols-2 gap-0.5">${Array.from({ length: 10 }).map(() => '<span class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></span>').join('')}</div>
         <span class="text-xs font-black text-amber-900 mt-1">10</span>
       </div>`;
     }
     if (ones > 0) {
       html += `<div class="flex flex-wrap gap-1 max-w-[140px] p-2 rounded-2xl bg-rose-50 border-2 border-rose-200">
-        ${Array.from({length: ones}).map(() => '<svg class="w-7 h-7"><use href="#svg-apple"/></svg>').join('')}
+        ${Array.from({ length: ones }).map(() => '<svg class="w-7 h-7"><use href="#svg-apple"/></svg>').join('')}
       </div>`;
     }
     html += '</div>';
@@ -94,7 +176,6 @@
   }
 
   function renderCubesSvg(cols) {
-    // Simple isometric-like stacked cube blocks
     let rects = '';
     const w = 36, h = 28;
     cols.forEach((cnt, ci) => {
@@ -102,8 +183,8 @@
         const x = 30 + ci * 44;
         const y = 135 - r * 30;
         rects += `<g>
-          <polygon points="${x},${y} ${x+12},${y-10} ${x+w+12},${y-10} ${x+w},${y}" fill="#fde047" stroke="#b45309" stroke-width="2"/>
-          <polygon points="${x+w},${y} ${x+w+12},${y-10} ${x+w+12},${y+h-10} ${x+w},${y+h}" fill="#f59e0b" stroke="#b45309" stroke-width="2"/>
+          <polygon points="${x},${y} ${x + 12},${y - 10} ${x + w + 12},${y - 10} ${x + w},${y}" fill="#fde047" stroke="#b45309" stroke-width="2"/>
+          <polygon points="${x + w},${y} ${x + w + 12},${y - 10} ${x + w + 12},${y + h - 10} ${x + w},${y + h}" fill="#f59e0b" stroke="#b45309" stroke-width="2"/>
           <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#fbbf24" stroke="#b45309" stroke-width="2"/>
         </g>`;
       }
@@ -112,16 +193,15 @@
     return `<svg viewBox="0 0 ${vw} 175" class="h-40 sm:h-44 drop-shadow">${rects}</svg>`;
   }
 
-  // =========================================================
-
   function renderSolidSvg(kind) {
+    const uid = ++svgUid;
     if (kind === 'circle') return '<svg viewBox="0 0 140 140" class="w-36 h-36 drop-shadow"><circle cx="70" cy="70" r="54" fill="#fb7185" stroke="#be123c" stroke-width="5"/></svg>';
     if (kind === 'square') return '<svg viewBox="0 0 140 140" class="w-36 h-36 drop-shadow"><rect x="20" y="20" width="100" height="100" rx="6" fill="#38bdf8" stroke="#0369a1" stroke-width="5"/></svg>';
     if (kind === 'triangle') return '<svg viewBox="0 0 140 140" class="w-36 h-36 drop-shadow"><polygon points="70,16 126,120 14,120" fill="#fbbf24" stroke="#b45309" stroke-width="5"/></svg>';
     if (kind === 'rect') return '<svg viewBox="0 0 170 120" class="w-44 h-32 drop-shadow"><rect x="14" y="20" width="142" height="80" rx="6" fill="#34d399" stroke="#047857" stroke-width="5"/></svg>';
     if (kind === 'pentagon') return '<svg viewBox="0 0 140 140" class="w-36 h-36 drop-shadow"><polygon points="70,14 126,56 105,122 35,122 14,56" fill="#a78bfa" stroke="#6d28d9" stroke-width="5"/></svg>';
     if (kind === 'hexagon') return '<svg viewBox="0 0 140 140" class="w-36 h-36 drop-shadow"><polygon points="70,14 120,42 120,98 70,126 20,98 20,42" fill="#f97316" stroke="#c2410c" stroke-width="5"/></svg>';
-    if (kind === 'sphere') return '<svg viewBox="0 0 140 140" class="w-36 h-36 drop-shadow-lg"><defs><radialGradient id="gSph" cx="35%" cy="30%" r="65%"><stop offset="0%" stop-color="#fef08a"/><stop offset="45%" stop-color="#fb7185"/><stop offset="100%" stop-color="#9f1239"/></radialGradient></defs><circle cx="70" cy="70" r="54" fill="url(#gSph)" stroke="#881337" stroke-width="3"/><ellipse cx="70" cy="70" rx="54" ry="18" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="2.5" stroke-dasharray="5 5"/></svg>';
+    if (kind === 'sphere') return `<svg viewBox="0 0 140 140" class="w-36 h-36 drop-shadow-lg"><defs><radialGradient id="gSph_${uid}" cx="35%" cy="30%" r="65%"><stop offset="0%" stop-color="#fef08a"/><stop offset="45%" stop-color="#fb7185"/><stop offset="100%" stop-color="#9f1239"/></radialGradient></defs><circle cx="70" cy="70" r="54" fill="url(#gSph_${uid})" stroke="#881337" stroke-width="3"/><ellipse cx="70" cy="70" rx="54" ry="18" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="2.5" stroke-dasharray="5 5"/></svg>`;
     if (kind === 'cube') return '<svg viewBox="0 0 150 150" class="w-36 h-36 drop-shadow-lg"><polygon points="35,45 75,20 125,45 85,70" fill="#fde047" stroke="#92400e" stroke-width="3.5"/><polygon points="85,70 125,45 125,105 85,130" fill="#f59e0b" stroke="#92400e" stroke-width="3.5"/><polygon points="35,45 85,70 85,130 35,105" fill="#fbbf24" stroke="#92400e" stroke-width="3.5"/></svg>';
     if (kind === 'cylinder') return '<svg viewBox="0 0 150 150" class="w-36 h-36 drop-shadow-lg"><path d="M35,38 L35,112 A40,16 0 0,0 115,112 L115,38 Z" fill="#38bdf8" stroke="#0369a1" stroke-width="3.5"/><ellipse cx="75" cy="38" rx="40" ry="16" fill="#bae6fd" stroke="#0369a1" stroke-width="3.5"/><ellipse cx="75" cy="112" rx="40" ry="16" fill="none" stroke="#0369a1" stroke-width="2.5" stroke-dasharray="5 4"/></svg>';
     if (kind === 'cone') return '<svg viewBox="0 0 150 150" class="w-36 h-36 drop-shadow-lg"><path d="M75,18 L30,115 A45,16 0 0,0 120,115 Z" fill="#34d399" stroke="#047857" stroke-width="3.5"/><ellipse cx="75" cy="115" rx="45" ry="16" fill="#6ee7b7" stroke="#047857" stroke-width="3"/></svg>';
@@ -132,7 +212,195 @@
     return '';
   }
 
-  // QUESTION FACTORY — 14 PROGRESSIVE ENGINES (INCLUDING SHAPES, OBJECTS & 3D SOLIDS) (LEVEL > DAY 01)
+  // =========================================================
+  // SHAPE & OBJECT VOICE METADATA (USED TO ALWAYS SPEAK SHAPE NAMES)
+  // =========================================================
+  const SHAPE_META = {
+    circle: { label: 'Hình tròn', voiceKey: 'name_circle', pickVoice: 'pick_circle', svgKind: 'circle' },
+    square: { label: 'Hình vuông', voiceKey: 'name_square', pickVoice: 'pick_square', svgKind: 'square' },
+    triangle: { label: 'Hình tam giác', voiceKey: 'name_triangle', pickVoice: 'pick_triangle', svgKind: 'triangle' },
+    rect: { label: 'Hình chữ nhật', voiceKey: 'name_rect', pickVoice: 'pick_rect', svgKind: 'rect' },
+    pentagon: { label: 'Hình ngũ giác', voiceKey: 'name_pentagon', pickVoice: 'pick_pentagon', svgKind: 'pentagon' },
+    hexagon: { label: 'Hình lục giác', voiceKey: 'name_hexagon', pickVoice: 'pick_hexagon', svgKind: 'hexagon' },
+    sphere: { label: 'Khối cầu', voiceKey: 'name_sphere', pickVoice: 'pick_sphere', svgKind: 'sphere' },
+    cube: { label: 'Khối lập phương', voiceKey: 'name_cube', pickVoice: 'pick_cube', svgKind: 'cube' },
+    cylinder: { label: 'Khối trụ', voiceKey: 'name_cylinder', pickVoice: 'pick_cylinder', svgKind: 'cylinder' },
+    cone: { label: 'Khối nón', voiceKey: 'name_cone', pickVoice: 'pick_cone', svgKind: 'cone' },
+    box: { label: 'Khối hộp chữ nhật', voiceKey: 'name_box', pickVoice: 'pick_box', svgKind: 'box' },
+    pyramid: { label: 'Khối chóp', voiceKey: 'name_pyramid', pickVoice: 'pick_pyramid', svgKind: 'pyramid' }
+  };
+
+  const OBJECT_META = {
+    ball: { emoji: '⚽', label: 'Quả bóng', voiceKey: 'obj_ball' },
+    wheel: { emoji: '🛞', label: 'Bánh xe', voiceKey: 'obj_wheel' },
+    coin: { emoji: '🪙', label: 'Đồng xu', voiceKey: 'obj_coin' },
+    orange: { emoji: '🍊', label: 'Quả cam', voiceKey: 'obj_orange' },
+    pizza: { emoji: '🍕', label: 'Bánh pizza', voiceKey: 'obj_pizza' },
+    sign: { emoji: '⚠️', label: 'Biển báo', voiceKey: 'obj_sign' },
+    tv: { emoji: '📺', label: 'Chiếc TV', voiceKey: 'obj_tv' },
+    door: { emoji: '🚪', label: 'Cánh cửa', voiceKey: 'obj_door' },
+    window: { emoji: '🪟', label: 'Cửa sổ vuông', voiceKey: 'obj_window' },
+    dice: { emoji: '🎲', label: 'Cục xúc xắc', voiceKey: 'obj_dice' },
+    icecream: { emoji: '🍦', label: 'Kem ốc quế', voiceKey: 'obj_icecream' },
+    partyhat: { emoji: '🎉', label: 'Mũ sinh nhật', voiceKey: 'obj_partyhat' },
+    can: { emoji: '🥫', label: 'Lon nước', voiceKey: 'obj_can' },
+    cup: { emoji: '🥤', label: 'Cốc tròn', voiceKey: 'obj_cup' },
+    battery: { emoji: '🔋', label: 'Cục pin', voiceKey: 'obj_battery' },
+    milkbox: { emoji: '🧃', label: 'Hộp sữa tươi', voiceKey: 'obj_milkbox' },
+    book: { emoji: '📕', label: 'Quyển sách', voiceKey: 'obj_book' },
+    brick: { emoji: '🧱', label: 'Viên gạch', voiceKey: 'obj_brick' },
+    billiard: { emoji: '🎱', label: 'Quả bi da', voiceKey: 'obj_billiard' },
+    tinfo: { emoji: '🥫', label: 'Lon đồ hộp', voiceKey: 'obj_tinfo' }
+  };
+
+  // Map option text label -> studio voice key
+  const OPTION_VOICE_MAP = {
+    'Hình tròn': 'name_circle',
+    'Hình vuông': 'name_square',
+    'Hình tam giác': 'name_triangle',
+    'Hình chữ nhật': 'name_rect',
+    'Hình ngũ giác': 'name_pentagon',
+    'Hình lục giác': 'name_hexagon',
+    'Hình ngôi sao': 'name_star',
+    'Hình bầu dục': 'name_oval',
+    'Nửa hình tròn': 'name_half_circle',
+    'Hình vuông / Chữ nhật': 'name_sq_rect',
+    'Khối cầu': 'name_sphere',
+    'Khối cầu ⚽': 'name_sphere',
+    'Khối lập phương': 'name_cube',
+    'Khối lập phương 🎲': 'name_cube',
+    'Khối lập phương 🧊': 'name_cube',
+    'Khối trụ': 'name_cylinder',
+    'Khối trụ 🥫': 'name_cylinder',
+    'Khối nón': 'name_cone',
+    'Khối hộp chữ nhật': 'name_box',
+    'Khối hộp chữ nhật 📦': 'name_box',
+    'Khối chóp': 'name_pyramid',
+    'Khối chóp 🔺': 'name_pyramid',
+    'Kim tự tháp 🔺': 'name_pyramid',
+    'Khối lập phương + Khối chóp': 'name_house3d',
+    'Khối cầu + Khối trụ': 'name_sph_cyl',
+    'Khối trụ + Khối nón': 'name_rocket3d',
+    '2 Khối cầu': 'name_2_sphere',
+    'Khối trụ + Khối tròn': 'name_cyl_circle',
+    '6 mặt': 'ans_6_mat',
+    '4 mặt': 'ans_4_mat',
+    '5 mặt': 'ans_5_mat',
+    '8 mặt': 'ans_8_mat',
+    '2 mặt tròn': 'ans_2_mat_tron',
+    '1 mặt tròn': 'ans_1_mat_tron',
+    '4 mặt tròn': 'ans_4_mat_tron',
+    '6 mặt tròn': 'ans_6_mat_tron',
+    '8 đỉnh': 'ans_8_dinh',
+    '6 đỉnh': 'ans_6_dinh',
+    '4 đỉnh': 'ans_4_dinh',
+    '4 đỉnh nhọn': 'ans_4_dinh',
+    '12 đỉnh': 'ans_12_dinh',
+    '1 đỉnh nhọn': 'ans_1_dinh',
+    '2 đỉnh nhọn': 'ans_2_dinh',
+    '0 đỉnh nhọn': 'ans_0_dinh',
+    '2 hình tam giác': 'ans_2_tg',
+    '3 hình tam giác': 'ans_3_tg',
+    '4 hình tròn': 'ans_4_tron',
+    '1 hình tròn': 'ans_1_tron',
+    'Quả cam 🍊': 'obj_orange',
+    'Hộp sữa tươi 🧃': 'obj_milkbox',
+    'Quyển sách 📕': 'obj_book',
+    'Viên gạch 🧱': 'obj_brick',
+    '🎲 Xúc xắc (Khối lập phương)': 'sh_dice_cube',
+    '⚽ Quả bóng': 'obj_ball',
+    '🍊 Quả cam': 'obj_orange',
+    '🎱 Bi da': 'obj_billiard',
+    '🍦 Kem ốc quế (Khối nón)': 'sh_icecream_cone',
+    '🥫 Lon đồ hộp': 'obj_tinfo',
+    '🥤 Cốc tròn': 'obj_cup',
+    '🔋 Cục pin': 'obj_battery',
+    '>': 'cmp_gt',
+    '<': 'cmp_lt',
+    '=': 'cmp_eq'
+  };
+
+  function getOptionVoiceKey(val) {
+    const s = String(val);
+    if (OPTION_VOICE_MAP[s]) return OPTION_VOICE_MAP[s];
+    if (SHAPE_META[s]) return SHAPE_META[s].voiceKey;
+    if (OBJECT_META[s]) return OBJECT_META[s].voiceKey;
+    if (/^\d+$/.test(s) && VOICE_CLIPS[s]) return s;
+    return null;
+  }
+
+  function buildShapePickQuestion(targetKey, poolKeys) {
+    const t = SHAPE_META[targetKey];
+    const distractors = shuffle(poolKeys.filter(k => k !== targetKey)).slice(0, CHOICE_COUNT - 1);
+    const chosenKeys = shuffle([targetKey, ...distractors]);
+    return {
+      engine: 'shape_solid',
+      shapeMode: 'pick_shape',
+      targetKey,
+      targetLabel: t.label,
+      prompt: `Bé ${getChildName()} hãy tìm và chọn ${t.label} nhé!`,
+      promptVoiceKey: t.pickVoice,
+      answer: t.label,
+      answerVoiceKey: t.voiceKey,
+      choices: chosenKeys.map(k => ({
+        value: SHAPE_META[k].label,
+        label: SHAPE_META[k].label,
+        svgKind: SHAPE_META[k].svgKind,
+        voiceKey: SHAPE_META[k].voiceKey
+      })),
+      speakChoicesSequentially: false,
+      voiceKey: t.pickVoice
+    };
+  }
+
+  function buildObjPickQuestion(targetObjKey, distractorKeys, promptText, promptVoiceKey, shapeLabel, shapeVoiceKey) {
+    const target = OBJECT_META[targetObjKey];
+    const others = shuffle(distractorKeys.filter(k => k !== targetObjKey)).slice(0, CHOICE_COUNT - 1);
+    const chosenKeys = shuffle([targetObjKey, ...others]);
+    return {
+      engine: 'shape_solid',
+      shapeMode: 'pick_obj',
+      targetLabel: shapeLabel,
+      prompt: promptText,
+      promptVoiceKey,
+      answer: target.label,
+      answerVoiceKey: target.voiceKey,
+      shapeConfirmVoice: shapeVoiceKey,
+      choices: chosenKeys.map(k => ({
+        value: OBJECT_META[k].label,
+        label: OBJECT_META[k].label,
+        emoji: OBJECT_META[k].emoji,
+        voiceKey: OBJECT_META[k].voiceKey
+      })),
+      speakChoicesSequentially: false,
+      voiceKey: promptVoiceKey
+    };
+  }
+
+  function buildNameShapeQuestion(spec) {
+    const opts = [spec.ans, ...shuffle(spec.opts.filter(x => x !== spec.ans)).slice(0, CHOICE_COUNT - 1)];
+    const shuffled = shuffle(opts);
+    return {
+      engine: 'shape_solid',
+      shapeMode: 'name_shape',
+      svgKind: spec.svgKind || null,
+      emoji: spec.emoji || null,
+      prompt: spec.q,
+      promptVoiceKey: spec.promptVoiceKey,
+      answer: spec.ans,
+      answerVoiceKey: getOptionVoiceKey(spec.ans),
+      choices: shuffled.map(val => ({
+        value: val,
+        label: val,
+        voiceKey: getOptionVoiceKey(val)
+      })),
+      speakChoicesSequentially: true,
+      voiceKey: spec.promptVoiceKey || 'sh_ask_2d'
+    };
+  }
+
+  // =========================================================
+  // QUESTION FACTORY — 14 PROGRESSIVE ENGINES (LEVEL > DAY 01)
   // =========================================================
   function makeQuestion(spec, idx) {
     const engine = spec.engine;
@@ -140,68 +408,72 @@
     const minV = spec.minV ?? 1;
     const maxV = spec.maxV ?? 20;
 
-
     // 14. SHAPE, REAL-WORLD OBJECT & 3D SOLID RECOGNITION (TIERS 1..6)
+    // ALWAYS READS THE SHAPE NAME ALOUD SO PRE-READERS CAN PLAY INDEPENDENTLY!
     if (engine === 'shape_solid') {
       const tier = spec.tier || Math.min(6, Math.max(1, CFG.phase || 1));
+      const p2d = ['circle', 'square', 'triangle', 'rect'];
+      const p3d = ['sphere', 'cube', 'cylinder', 'cone', 'box'];
       const banks = {
         1: [
-          { svgKind: 'circle', q: 'Nhìn hình trên màn hình: Đây là hình gì?', ans: 'Hình tròn', opts: ['Hình tròn', 'Hình vuông', 'Hình tam giác', 'Hình chữ nhật'] },
-          { svgKind: 'square', q: 'Hình có 4 cạnh dài bằng nhau này gọi là hình gì?', ans: 'Hình vuông', opts: ['Hình vuông', 'Hình tròn', 'Hình tam giác', 'Hình chữ nhật'] },
-          { svgKind: 'triangle', q: 'Hình có 3 cạnh và 3 góc nhọn này là hình gì?', ans: 'Hình tam giác', opts: ['Hình tam giác', 'Hình vuông', 'Hình tròn', 'Hình chữ nhật'] },
-          { svgKind: 'rect', q: 'Hình có 2 cạnh dài và 2 cạnh ngắn này là hình gì?', ans: 'Hình chữ nhật', opts: ['Hình chữ nhật', 'Hình tròn', 'Hình tam giác', 'Hình vuông'] },
-          { emoji: '⚽ 🛞 🪙', q: 'Quả bóng, bánh xe và đồng xu có dạng giống hình gì?', ans: 'Hình tròn', opts: ['Hình tròn', 'Hình tam giác', 'Hình vuông', 'Hình chữ nhật'] },
-          { emoji: '🍕 ⛺ ⚠️', q: 'Miếng bánh pizza và biển báo giao thông giống hình gì?', ans: 'Hình tam giác', opts: ['Hình tam giác', 'Hình tròn', 'Hình vuông', 'Hình chữ nhật'] },
-          { emoji: '📺 🚪 📱', q: 'Chiếc TV, cánh cửa và điện thoại có dạng hình gì?', ans: 'Hình chữ nhật', opts: ['Hình chữ nhật', 'Hình tròn', 'Hình tam giác', 'Hình ngôi sao'] }
+          () => buildShapePickQuestion('circle', p2d),
+          () => buildShapePickQuestion('square', p2d),
+          () => buildShapePickQuestion('triangle', p2d),
+          () => buildShapePickQuestion('rect', p2d),
+          () => buildObjPickQuestion('ball', ['pizza', 'door', 'window'], 'Trong các đồ vật sau, vật nào có dạng giống Hình tròn?', 'obj_q_circle', 'Hình tròn', 'name_circle'),
+          () => buildObjPickQuestion('pizza', ['ball', 'door', 'window'], 'Trong các đồ vật sau, vật nào có dạng giống Hình tam giác?', 'obj_q_triangle', 'Hình tam giác', 'name_triangle'),
+          () => buildObjPickQuestion('door', ['ball', 'pizza', 'dice'], 'Trong các đồ vật sau, vật nào có dạng giống Hình chữ nhật?', 'obj_q_rect', 'Hình chữ nhật', 'name_rect'),
+          () => buildNameShapeQuestion({ svgKind: 'circle', q: 'Nhìn hình trên màn hình: Đây là hình gì?', promptVoiceKey: 'sh_ask_2d', ans: 'Hình tròn', opts: ['Hình tròn', 'Hình vuông', 'Hình tam giác', 'Hình chữ nhật'] }),
+          () => buildNameShapeQuestion({ svgKind: 'square', q: 'Hình có 4 cạnh dài bằng nhau này gọi là hình gì?', promptVoiceKey: 'sh_ask_sq_desc', ans: 'Hình vuông', opts: ['Hình vuông', 'Hình tròn', 'Hình tam giác', 'Hình chữ nhật'] }),
+          () => buildNameShapeQuestion({ svgKind: 'triangle', q: 'Hình có 3 cạnh và 3 góc nhọn này là hình gì?', promptVoiceKey: 'sh_ask_tri_desc', ans: 'Hình tam giác', opts: ['Hình tam giác', 'Hình vuông', 'Hình tròn', 'Hình chữ nhật'] }),
+          () => buildNameShapeQuestion({ svgKind: 'rect', q: 'Hình có 2 cạnh dài và 2 cạnh ngắn này là hình gì?', promptVoiceKey: 'sh_ask_rect_desc', ans: 'Hình chữ nhật', opts: ['Hình chữ nhật', 'Hình tròn', 'Hình tam giác', 'Hình vuông'] })
         ],
         2: [
-          { svgKind: 'sphere', q: 'Khối 3D tròn đều mọi phía như quả bóng gọi là khối gì?', ans: 'Khối cầu', opts: ['Khối cầu', 'Khối lập phương', 'Khối trụ', 'Khối nón'] },
-          { svgKind: 'cube', q: 'Khối 3D có 6 mặt vuông giống cục xúc xắc gọi là khối gì?', ans: 'Khối lập phương', opts: ['Khối lập phương', 'Khối cầu', 'Khối trụ', 'Khối nón'] },
-          { svgKind: 'cylinder', q: 'Khối 3D giống lon sữa, cốc nước tròn gọi là khối gì?', ans: 'Khối trụ', opts: ['Khối trụ', 'Khối lập phương', 'Khối nón', 'Khối cầu'] },
-          { svgKind: 'cone', q: 'Khối 3D có đỉnh nhọn giống chiếc nón sinh nhật gọi là khối gì?', ans: 'Khối nón', opts: ['Khối nón', 'Khối cầu', 'Khối trụ', 'Khối lập phương'] },
-          { svgKind: 'box', q: 'Khối 3D giống hộp sữa, viên gạch, quyển sách gọi là khối gì?', ans: 'Khối hộp chữ nhật', opts: ['Khối hộp chữ nhật', 'Khối cầu', 'Khối nón', 'Khối trụ'] },
-          { emoji: '🎲 🧊 📦', q: 'Cục xúc xắc và viên đá lạnh có dạng khối gì?', ans: 'Khối lập phương', opts: ['Khối lập phương', 'Khối cầu', 'Khối nón', 'Khối trụ'] },
-          { emoji: '🍦 🎉 🥳', q: 'Ốc quế kem và mũ sinh nhật có dạng khối gì?', ans: 'Khối nón', opts: ['Khối nón', 'Khối lập phương', 'Khối hộp chữ nhật', 'Khối cầu'] },
-          { emoji: '🥫 🔋 🥤', q: 'Lon nước ngọt và cục pin tròn có dạng khối gì?', ans: 'Khối trụ', opts: ['Khối trụ', 'Khối cầu', 'Khối lập phương', 'Khối nón'] }
+          () => buildShapePickQuestion('sphere', p3d),
+          () => buildShapePickQuestion('cube', p3d),
+          () => buildShapePickQuestion('cylinder', p3d),
+          () => buildShapePickQuestion('cone', p3d),
+          () => buildShapePickQuestion('box', p3d),
+          () => buildObjPickQuestion('dice', ['ball', 'icecream', 'can'], 'Trong các đồ vật sau, vật nào có dạng Khối lập phương?', 'obj_q_cube', 'Khối lập phương', 'name_cube'),
+          () => buildObjPickQuestion('icecream', ['dice', 'ball', 'milkbox'], 'Trong các đồ vật sau, vật nào có dạng Khối nón?', 'obj_q_cone', 'Khối nón', 'name_cone'),
+          () => buildObjPickQuestion('can', ['ball', 'dice', 'icecream'], 'Trong các đồ vật sau, vật nào có dạng Khối trụ?', 'obj_q_cylinder', 'Khối trụ', 'name_cylinder'),
+          () => buildNameShapeQuestion({ svgKind: 'sphere', q: 'Nhìn khối 3D trên màn hình: Đây là khối gì?', promptVoiceKey: 'sh_ask_3d', ans: 'Khối cầu', opts: ['Khối cầu', 'Khối lập phương', 'Khối trụ', 'Khối nón'] }),
+          () => buildNameShapeQuestion({ svgKind: 'cube', q: 'Nhìn khối 3D trên màn hình: Đây là khối gì?', promptVoiceKey: 'sh_ask_3d', ans: 'Khối lập phương', opts: ['Khối lập phương', 'Khối cầu', 'Khối trụ', 'Khối nón'] })
         ],
         3: [
-          { svgKind: 'pentagon', q: 'Hình phẳng có 5 cạnh này gọi là hình gì?', ans: 'Hình ngũ giác', opts: ['Hình ngũ giác', 'Hình lục giác', 'Hình vuông', 'Hình tam giác'] },
-          { svgKind: 'hexagon', q: 'Hình tổ ong có 6 cạnh bằng nhau gọi là hình gì?', ans: 'Hình lục giác', opts: ['Hình lục giác', 'Hình ngũ giác', 'Hình chữ nhật', 'Hình tam giác'] },
-          { svgKind: 'sphere', q: 'Trong các khối sau, khối nào có thể LĂN TRÒN theo mọi hướng?', ans: 'Khối cầu ⚽', opts: ['Khối cầu ⚽', 'Khối lập phương 🎲', 'Khối hộp chữ nhật 📦', 'Khối chóp 🔺'] },
-          { svgKind: 'cylinder', q: 'Khối nào đặt đứng thì đứng yên, đặt nằm ngang thì lăn được?', ans: 'Khối trụ 🥫', opts: ['Khối trụ 🥫', 'Khối lập phương 🎲', 'Khối hộp chữ nhật 📦', 'Khối chóp 🔺'] },
-          { svgKind: 'cone', q: 'Mặt đáy tròn ở phía dưới của Khối nón là hình phẳng gì?', ans: 'Hình tròn', opts: ['Hình tròn', 'Hình vuông', 'Hình tam giác', 'Hình chữ nhật'] },
-          { svgKind: 'cube', q: 'Mỗi mặt phẳng của Khối lập phương là hình gì?', ans: 'Hình vuông', opts: ['Hình vuông', 'Hình tròn', 'Hình tam giác', 'Hình lục giác'] }
+          () => buildShapePickQuestion('pentagon', ['pentagon', 'hexagon', 'square', 'triangle']),
+          () => buildShapePickQuestion('hexagon', ['hexagon', 'pentagon', 'rect', 'triangle']),
+          () => buildNameShapeQuestion({ svgKind: 'pentagon', q: 'Hình phẳng có 5 cạnh này gọi là hình gì?', promptVoiceKey: 'sh_ask_pent_desc', ans: 'Hình ngũ giác', opts: ['Hình ngũ giác', 'Hình lục giác', 'Hình vuông', 'Hình tam giác'] }),
+          () => buildNameShapeQuestion({ svgKind: 'hexagon', q: 'Hình tổ ong có 6 cạnh bằng nhau gọi là hình gì?', promptVoiceKey: 'sh_ask_hex_desc', ans: 'Hình lục giác', opts: ['Hình lục giác', 'Hình ngũ giác', 'Hình chữ nhật', 'Hình tam giác'] }),
+          () => buildNameShapeQuestion({ svgKind: 'sphere', q: 'Trong các khối sau, khối nào có thể LĂN TRÒN theo mọi hướng?', promptVoiceKey: 'sh_ask_roll_all', ans: 'Khối cầu ⚽', opts: ['Khối cầu ⚽', 'Khối lập phương 🎲', 'Khối hộp chữ nhật 📦', 'Khối chóp 🔺'] }),
+          () => buildNameShapeQuestion({ svgKind: 'cylinder', q: 'Khối nào đặt đứng thì đứng yên, đặt nằm ngang thì lăn được?', promptVoiceKey: 'sh_ask_roll_cyl', ans: 'Khối trụ 🥫', opts: ['Khối trụ 🥫', 'Khối lập phương 🎲', 'Khối hộp chữ nhật 📦', 'Khối chóp 🔺'] }),
+          () => buildNameShapeQuestion({ svgKind: 'cone', q: 'Mặt đáy tròn ở phía dưới của Khối nón là hình phẳng gì?', promptVoiceKey: 'sh_ask_cone_base', ans: 'Hình tròn', opts: ['Hình tròn', 'Hình vuông', 'Hình tam giác', 'Hình chữ nhật'] }),
+          () => buildNameShapeQuestion({ svgKind: 'cube', q: 'Mỗi mặt phẳng của Khối lập phương là hình gì?', promptVoiceKey: 'sh_ask_cube_face', ans: 'Hình vuông', opts: ['Hình vuông', 'Hình tròn', 'Hình tam giác', 'Hình lục giác'] })
         ],
         4: [
-          { svgKind: 'pyramid', q: 'Khối giống Kim tự tháp Ai Cập có các mặt bên hình tam giác gọi là gì?', ans: 'Khối chóp', opts: ['Khối chóp', 'Khối trụ', 'Khối cầu', 'Khối hộp chữ nhật'] },
-          { svgKind: 'cube', q: 'Một Khối lập phương có tất cả mấy mặt hình vuông?', ans: '6 mặt', opts: ['6 mặt', '4 mặt', '5 mặt', '8 mặt'] },
-          { svgKind: 'cylinder', q: 'Một Khối trụ (như lon sữa) có mấy mặt phẳng hình tròn?', ans: '2 mặt tròn', opts: ['2 mặt tròn', '1 mặt tròn', '4 mặt tròn', '6 mặt tròn'] },
-          { svgKind: 'box', q: 'Vật nào sau đây KHÔNG phải Khối hộp chữ nhật?', ans: 'Quả cam 🍊', opts: ['Quả cam 🍊', 'Hộp sữa tươi 🧃', 'Quyển sách 📕', 'Viên gạch 🧱'] }
+          () => buildShapePickQuestion('pyramid', ['pyramid', 'cylinder', 'sphere', 'box']),
+          () => buildNameShapeQuestion({ svgKind: 'pyramid', q: 'Khối giống Kim tự tháp này gọi là khối gì?', promptVoiceKey: 'sh_ask_3d', ans: 'Khối chóp', opts: ['Khối chóp', 'Khối trụ', 'Khối cầu', 'Khối hộp chữ nhật'] }),
+          () => buildNameShapeQuestion({ svgKind: 'cube', q: 'Một Khối lập phương có tất cả mấy mặt hình vuông?', promptVoiceKey: 'sh_ask_cube_faces_cnt', ans: '6 mặt', opts: ['6 mặt', '4 mặt', '5 mặt', '8 mặt'] }),
+          () => buildNameShapeQuestion({ svgKind: 'cylinder', q: 'Một Khối trụ (như lon sữa) có mấy mặt phẳng hình tròn?', promptVoiceKey: 'sh_ask_cyl_faces_cnt', ans: '2 mặt tròn', opts: ['2 mặt tròn', '1 mặt tròn', '4 mặt tròn', '6 mặt tròn'] }),
+          () => buildObjPickQuestion('orange', ['milkbox', 'book', 'brick'], 'Vật nào sau đây KHÔNG phải Khối hộp chữ nhật?', 'obj_q_not_box', 'Quả cam', 'obj_orange')
         ],
         5: [
-          { svgKind: 'house3d', q: 'Ngôi nhà đồ chơi được ghép từ 2 hình khối nào?', ans: 'Khối lập phương + Khối chóp', opts: ['Khối lập phương + Khối chóp', 'Khối cầu + Khối trụ', '2 Khối cầu', 'Khối trụ + Khối tròn'] },
-          { svgKind: 'rocket3d', q: 'Chiếc tên lửa đồ chơi được ghép từ Khối trụ và khối nào ở đỉnh?', ans: 'Khối nón', opts: ['Khối nón', 'Khối cầu', 'Khối lập phương', 'Khối hộp chữ nhật'] },
-          { svgKind: 'cube', q: 'Khối lập phương có bao nhiêu ĐỈNH nhọn ở các góc?', ans: '8 đỉnh', opts: ['8 đỉnh', '6 đỉnh', '4 đỉnh', '12 đỉnh'] },
-          { svgKind: 'cone', q: 'Khối nón có mấy đỉnh nhọn ở phía trên cùng?', ans: '1 đỉnh nhọn', opts: ['1 đỉnh nhọn', '2 đỉnh nhọn', '4 đỉnh nhọn', '0 đỉnh nhọn'] }
+          () => buildShapePickQuestion('cube', p3d),
+          () => buildNameShapeQuestion({ svgKind: 'house3d', q: 'Ngôi nhà đồ chơi được ghép từ 2 hình khối nào?', promptVoiceKey: 'sh_ask_house', ans: 'Khối lập phương + Khối chóp', opts: ['Khối lập phương + Khối chóp', 'Khối cầu + Khối trụ', '2 Khối cầu', 'Khối trụ + Khối tròn'] }),
+          () => buildNameShapeQuestion({ svgKind: 'rocket3d', q: 'Chiếc tên lửa đồ chơi được ghép từ Khối trụ và khối nào ở đỉnh?', promptVoiceKey: 'sh_ask_rocket', ans: 'Khối nón', opts: ['Khối nón', 'Khối cầu', 'Khối lập phương', 'Khối hộp chữ nhật'] }),
+          () => buildNameShapeQuestion({ svgKind: 'cube', q: 'Khối lập phương có bao nhiêu ĐỈNH nhọn ở các góc?', promptVoiceKey: 'sh_ask_cube_verts', ans: '8 đỉnh', opts: ['8 đỉnh', '6 đỉnh', '4 đỉnh', '12 đỉnh'] }),
+          () => buildNameShapeQuestion({ svgKind: 'cone', q: 'Khối nón có mấy đỉnh nhọn ở phía trên cùng?', promptVoiceKey: 'sh_ask_cone_verts', ans: '1 đỉnh nhọn', opts: ['1 đỉnh nhọn', '2 đỉnh nhọn', '4 đỉnh nhọn', '0 đỉnh nhọn'] })
         ],
         6: [
-          { svgKind: 'cylinder', q: 'Nếu nhìn thẳng TỪ TRÊN XUỐNG một Khối trụ đang đứng, ta thấy hình gì?', ans: 'Hình tròn', opts: ['Hình tròn', 'Hình vuông', 'Hình tam giác', 'Hình chữ nhật'] },
-          { svgKind: 'cube', q: 'Nếu nhìn thẳng TỪ TRÊN XUỐNG một Khối lập phương, ta thấy hình gì?', ans: 'Hình vuông', opts: ['Hình vuông', 'Hình tròn', 'Hình tam giác', 'Hình lục giác'] },
-          { emoji: '⚽  🍊  🎱  🎲', q: 'Tìm vật KHÁC LOẠI về hình khối trong 4 vật sau:', ans: '🎲 Xúc xắc (Khối lập phương)', opts: ['🎲 Xúc xắc (Khối lập phương)', '⚽ Quả bóng', '🍊 Quả cam', '🎱 Bi da'] },
-          { emoji: '🥫  🥤  🔋  🍦', q: 'Tìm vật KHÁC LOẠI về hình khối trong 4 vật sau:', ans: '🍦 Kem ốc quế (Khối nón)', opts: ['🍦 Kem ốc quế (Khối nón)', '🥫 Lon đồ hộp', '🥤 Cốc tròn', '🔋 Cục pin'] }
+          () => buildShapePickQuestion('cylinder', p3d),
+          () => buildNameShapeQuestion({ svgKind: 'cylinder', q: 'Nếu nhìn thẳng TỪ TRÊN XUỐNG một Khối trụ đang đứng, ta thấy hình gì?', promptVoiceKey: 'sh_ask_top_cyl', ans: 'Hình tròn', opts: ['Hình tròn', 'Hình vuông', 'Hình tam giác', 'Hình chữ nhật'] }),
+          () => buildNameShapeQuestion({ svgKind: 'cube', q: 'Nếu nhìn thẳng TỪ TRÊN XUỐNG một Khối lập phương, ta thấy hình gì?', promptVoiceKey: 'sh_ask_top_cube', ans: 'Hình vuông', opts: ['Hình vuông', 'Hình tròn', 'Hình tam giác', 'Hình lục giác'] }),
+          () => buildNameShapeQuestion({ emoji: '⚽  🍊  🎱  🎲', q: 'Tìm vật KHÁC LOẠI về hình khối trong các vật sau:', promptVoiceKey: 'sh_ask_odd_cube', ans: '🎲 Xúc xắc (Khối lập phương)', opts: ['🎲 Xúc xắc (Khối lập phương)', '⚽ Quả bóng', '🍊 Quả cam', '🎱 Bi da'] }),
+          () => buildNameShapeQuestion({ emoji: '🥫  🥤  🔋  🍦', q: 'Tìm vật KHÁC LOẠI về hình khối trong các vật sau:', promptVoiceKey: 'sh_ask_odd_cone', ans: '🍦 Kem ốc quế (Khối nón)', opts: ['🍦 Kem ốc quế (Khối nón)', '🥫 Lon đồ hộp', '🥤 Cốc tròn', '🔋 Cục pin'] })
         ]
       };
       const pool = banks[tier] || banks[1];
-      const it = pool[(idx + CFG.day) % pool.length];
-      return {
-        engine: 'shape_solid',
-        svgKind: it.svgKind || null,
-        emoji: it.emoji || null,
-        answer: it.ans,
-        choices: shuffle(it.opts.slice(0, CHOICE_COUNT).includes(it.ans) ? it.opts.slice(0, CHOICE_COUNT) : [it.ans, ...it.opts.filter(x => x !== it.ans).slice(0, CHOICE_COUNT - 1)]),
-        prompt: it.q,
-        voiceKey: 'count'
-      };
+      return pool[(idx + CFG.day) % pool.length]();
     }
 
     // 1. TENFRAME & MAKE-A-TEN / BREAK-A-TEN
@@ -212,40 +484,39 @@
           engine, mode, a, ans, answer: ans,
           choices: numChoices(ans, 1, 9),
           prompt: `Khung 10 đang có ${a} quả táo. Cần thêm mấy quả nữa để tròn đúng 10 quả?`,
-          voiceKey: 'split'
+          voiceKey: 'split_story'
         };
       }
       if (mode === 'make10_add') {
         const a = randInt(6, 9);
         const minB = Math.max(11 - a, 2);
-        const maxB = Math.min(9, maxV - a);
-        const b = randInt(minB, Math.max(minB, maxB));
+        const maxB = Math.max(minB, Math.min(9, maxV - a));
+        const b = randInt(minB, maxB);
         const ans = a + b;
         return {
           engine, mode, a, b, answer: ans,
-          choices: numChoices(ans, 11, maxV),
-          prompt: `Gộp qua mốc 10: ${a} quả táo 🍎 thêm ${b} quả cam 🍊 thành tất cả bao nhiêu quả?`,
-          voiceKey: 'combine'
+          choices: numChoices(ans, 11, Math.max(maxV, ans + 2)),
+          prompt: `Gộp qua mốc 10: ${a} quả táo thêm ${b} quả cam thành tất cả bao nhiêu quả?`,
+          voiceKey: 'combine_story'
         };
       }
       if (mode === 'break10_sub') {
         const total = randInt(Math.max(11, minV), Math.min(18, maxV));
-        const sub = randInt(total - 9, Math.min(9, total - 3));
+        const sub = randInt(Math.max(1, total - 9), Math.min(9, total - 3));
         const ans = total - sub;
         return {
           engine, mode, total, sub, answer: ans,
           choices: numChoices(ans, 2, 12),
           prompt: `Tách qua mốc 10: Có ${total} quả táo, tặng Gấu Nâu ${sub} quả. Còn lại mấy quả?`,
-          voiceKey: 'split'
+          voiceKey: 'split_story'
         };
       }
-      // default subitize 11-20 on double ten-frame
       const val = randInt(Math.max(11, minV), Math.min(20, maxV));
       return {
         engine, mode: 'double_tf', val, answer: val,
         choices: numChoices(val, 10, 20),
         prompt: 'Nhìn nhanh 2 Khung 10 xem có tất cả bao nhiêu quả táo nhé!',
-        voiceKey: 'count'
+        voiceKey: 'tenframe'
       };
     }
 
@@ -257,7 +528,7 @@
       if (delta > 0) start = randInt(minV, Math.max(minV, maxV - delta));
       else start = randInt(Math.max(minV, Math.abs(delta) + 1), maxV);
       const ans = start + delta;
-      const dirTxt = delta > 0 ? `nhảy tiến thêm +${delta} bước` : `nhảy lùi ${Math.abs(delta)} bước (${delta})`;
+      const dirTxt = delta > 0 ? `nhảy tiến thêm ${delta} bước` : `nhảy lùi ${Math.abs(delta)} bước`;
       return {
         engine, start, delta, answer: ans,
         choices: numChoices(ans, Math.max(0, minV - 5), maxV + 5, CHOICE_COUNT, Math.abs(delta) >= 5 ? 5 : 1),
@@ -275,8 +546,8 @@
         return {
           engine, mode, expr: `${a} + ❓ = ${total}`, answer: ans,
           choices: numChoices(ans, 1, maxV),
-          prompt: `Tìm số bí ẩn trong dấu hỏi chấm: ${a} + ? = ${total}`,
-          voiceKey: 'combine'
+          prompt: `Tìm số bí ẩn trong dấu hỏi chấm: ${a} cộng mấy bằng ${total}?`,
+          voiceKey: 'combine_story'
         };
       }
       if (mode === 'add_left') {
@@ -287,7 +558,7 @@
           engine, mode, expr: `❓ + ${b} = ${total}`, answer: ans,
           choices: numChoices(ans, 1, maxV),
           prompt: `Số bí ẩn nào cộng với ${b} thì bằng ${total}?`,
-          voiceKey: 'combine'
+          voiceKey: 'combine_story'
         };
       }
       if (mode === 'sub_mid') {
@@ -298,19 +569,19 @@
           engine, mode, expr: `${a} − ❓ = ${c}`, answer: ans,
           choices: numChoices(ans, 1, a - 1),
           prompt: `Có ${a} quả táo, bớt đi mấy quả thì còn lại ${c} quả?`,
-          voiceKey: 'split'
+          voiceKey: 'split_story'
         };
       }
-      // balance: a + b = c + ?
       const sum = randInt(Math.max(10, minV), maxV);
       const a = randInt(3, sum - 3), b = sum - a;
       let c = randInt(2, sum - 2);
+      for (let g = 0; g < 10 && (c === a || c === b); g++) c = randInt(2, sum - 2);
       if (c === a || c === b) c = Math.max(1, c - 1);
       const ans = sum - c;
       return {
         engine, mode: 'balance', expr: `${a} + ${b}  =  ${c} + ❓`, answer: ans,
         choices: numChoices(ans, 1, sum - 1),
-        prompt: `Làm cân thăng bằng: ${a} + ${b} bằng ${c} cộng với số nào?`,
+        prompt: `Làm cân thăng bằng: ${a} cộng ${b}, bằng ${c} cộng với số nào?`,
         voiceKey: 'compare'
       };
     }
@@ -325,8 +596,12 @@
         const ans = left > right ? '>' : (left < right ? '<' : '=');
         return {
           engine, mode, leftText: `${a} + ${b}`, rightText: `${right}`, answer: ans,
-          choices: ['>', '<', '='],
-          prompt: `Tính nhanh vế trái rồi chọn dấu so sánh: (${a} + ${b})  ?  ${right}`,
+          choices: [
+            { value: '>', label: 'Lớn hơn', sym: '>', voiceKey: 'cmp_gt' },
+            { value: '<', label: 'Nhỏ hơn', sym: '<', voiceKey: 'cmp_lt' },
+            { value: '=', label: 'Bằng nhau', sym: '=', voiceKey: 'cmp_eq' }
+          ],
+          prompt: `Tính nhanh vế trái rồi chọn dấu so sánh: ${a} cộng ${b} so với ${right}.`,
           voiceKey: 'compare'
         };
       }
@@ -348,74 +623,94 @@
       const ans = left > right ? '>' : (left < right ? '<' : '=');
       return {
         engine, mode: 'num', leftText: `${left}`, rightText: `${right}`, answer: ans,
-        choices: ['>', '<', '='],
-        prompt: `Cá Sấu so sánh: giữa ${left} và ${right}, chọn dấu >, < hay = nhé!`,
+        choices: [
+          { value: '>', label: 'Lớn hơn', sym: '>', voiceKey: 'cmp_gt' },
+          { value: '<', label: 'Nhỏ hơn', sym: '<', voiceKey: 'cmp_lt' },
+          { value: '=', label: 'Bằng nhau', sym: '=', voiceKey: 'cmp_eq' }
+        ],
+        prompt: `Cá Sấu so sánh: giữa ${left} và ${right}, chọn dấu lớn hơn, nhỏ hơn hay bằng nhé!`,
         voiceKey: 'compare'
       };
     }
 
-    // 5. ARITHMETIC (ADD/SUB UP TO 100, 3-TERM, DOUBLES, HALVES)
+    // 5. ARITHMETIC (FIXED RANGE OVERFLOWS & NEGATIVES)
     if (engine === 'arith') {
       if (mode === 'add_20' || mode === 'add_no_carry' || mode === 'add_tens' || mode === 'add_2d1d' || mode === 'add_2d_tens') {
-        let a, b;
+        let a = 5, b = 5;
         if (mode === 'add_tens') {
-          a = randInt(1, Math.floor(maxV / 10) - 1) * 10;
-          b = randInt(1, Math.floor((maxV - a) / 10)) * 10;
+          a = randInt(1, Math.max(1, Math.floor(maxV / 10) - 1)) * 10;
+          b = randInt(1, Math.max(1, Math.floor((maxV - a) / 10))) * 10;
         } else if (mode === 'add_2d1d') {
-          const tens = randInt(Math.max(1, Math.floor(minV / 10)), Math.floor(maxV / 10) - 1);
+          const tens = randInt(Math.max(1, Math.floor(minV / 10)), Math.max(1, Math.floor(maxV / 10) - 1));
           const u1 = randInt(1, 5);
           b = randInt(2, 9 - u1);
           a = tens * 10 + u1;
         } else if (mode === 'add_2d_tens') {
-          const t1 = randInt(1, Math.floor(maxV / 10) - 2);
+          const t1 = randInt(1, Math.max(1, Math.floor(maxV / 10) - 2));
           const u1 = randInt(1, 9);
           a = t1 * 10 + u1;
-          b = randInt(1, Math.floor((maxV - a) / 10)) * 10;
+          b = randInt(1, Math.max(1, Math.floor((maxV - a) / 10))) * 10;
         } else if (mode === 'add_no_carry') {
-          const t1 = randInt(1, 5), t2 = randInt(1, Math.min(4, Math.floor(maxV / 10) - t1));
-          const u1 = randInt(1, 5), u2 = randInt(1, 9 - u1);
-          a = t1 * 10 + u1; b = t2 * 10 + u2;
+          const maxTens = Math.max(2, Math.floor(maxV / 10));
+          for (let g = 0; g < 60; g++) {
+            const t1 = randInt(1, Math.min(5, maxTens - 1));
+            const t2 = randInt(1, Math.max(1, Math.min(4, maxTens - t1)));
+            const u1 = randInt(1, 5);
+            const u2 = randInt(1, 9 - u1);
+            const ca = t1 * 10 + u1, cb = t2 * 10 + u2;
+            if (ca + cb <= maxV && ca + cb >= minV) { a = ca; b = cb; break; }
+            a = ca; b = cb;
+          }
+          if (a + b > maxV) {
+            const t1 = 1, t2 = 1, u1 = 2, u2 = 3;
+            a = t1 * 10 + u1; b = t2 * 10 + u2;
+          }
         } else {
-          a = randInt(Math.max(4, minV - 6), Math.min(12, maxV - 3));
-          b = randInt(3, Math.min(9, maxV - a));
+          // add_20: strictly within [minV, maxV]
+          const targetSum = randInt(Math.max(6, minV), Math.max(minV, maxV));
+          const minA = Math.max(2, targetSum - 9);
+          const maxA = Math.min(targetSum - 2, Math.min(12, targetSum - 1));
+          a = randInt(minA, Math.max(minA, maxA));
+          b = targetSum - a;
         }
         const ans = a + b;
         return {
           engine, mode, expr: `${a} + ${b} = ?`, answer: ans,
-          choices: numChoices(ans, Math.max(2, ans - 10), maxV + 5, CHOICE_COUNT, mode === 'add_tens' ? 10 : 1),
-          prompt: `Tính nhẩm siêu tốc: ${a} + ${b} bằng bao nhiêu?`,
-          voiceKey: 'combine'
+          choices: numChoices(ans, Math.max(2, ans - 10), Math.max(maxV + 5, ans + 5), CHOICE_COUNT, mode === 'add_tens' ? 10 : 1),
+          prompt: `Tính nhẩm siêu tốc: ${a} cộng ${b} bằng bao nhiêu?`,
+          voiceKey: 'combine_story'
         };
       }
       if (mode === 'sub_20' || mode === 'sub_no_borrow' || mode === 'sub_tens' || mode === 'sub_2d1d' || mode === 'sub_2d_tens') {
-        let a, b;
+        let a = 15, b = 5;
         if (mode === 'sub_tens') {
-          a = randInt(2, Math.floor(maxV / 10)) * 10;
-          b = randInt(1, a / 10 - 1) * 10;
+          a = randInt(2, Math.max(2, Math.floor(maxV / 10))) * 10;
+          b = randInt(1, Math.max(1, a / 10 - 1)) * 10;
         } else if (mode === 'sub_2d1d') {
-          const tens = randInt(2, Math.floor(maxV / 10));
+          const tens = randInt(2, Math.max(2, Math.floor(maxV / 10)));
           const u1 = randInt(4, 9);
           b = randInt(2, u1 - 1);
           a = tens * 10 + u1;
         } else if (mode === 'sub_2d_tens') {
-          const t1 = randInt(2, Math.floor(maxV / 10));
+          const t1 = randInt(2, Math.max(2, Math.floor(maxV / 10)));
           const u1 = randInt(1, 9);
           a = t1 * 10 + u1;
-          b = randInt(1, t1 - 1) * 10;
+          b = randInt(1, Math.max(1, t1 - 1)) * 10;
         } else if (mode === 'sub_no_borrow') {
-          const t1 = randInt(3, Math.floor(maxV / 10)), t2 = randInt(1, t1 - 1);
+          const t1 = randInt(3, Math.max(3, Math.floor(maxV / 10)));
+          const t2 = randInt(1, t1 - 1);
           const u1 = randInt(4, 9), u2 = randInt(1, u1 - 1);
           a = t1 * 10 + u1; b = t2 * 10 + u2;
         } else {
-          a = randInt(Math.max(11, minV), maxV);
+          a = randInt(Math.max(11, minV), Math.max(11, maxV));
           b = randInt(3, Math.min(9, a - 2));
         }
         const ans = a - b;
         return {
           engine, mode, expr: `${a} − ${b} = ?`, answer: ans,
           choices: numChoices(ans, 0, maxV, CHOICE_COUNT, mode === 'sub_tens' ? 10 : 1),
-          prompt: `Tính nhẩm phép trừ: ${a} − ${b} còn lại bao nhiêu?`,
-          voiceKey: 'split'
+          prompt: `Tính nhẩm phép trừ: ${a} trừ ${b} còn lại bao nhiêu?`,
+          voiceKey: 'split_story'
         };
       }
       if (mode === 'add3') {
@@ -424,18 +719,18 @@
         return {
           engine, mode, expr: `${a} + ${b} + ${c} = ?`, answer: ans,
           choices: numChoices(ans, 5, maxV + 3),
-          prompt: `Cộng liên tiếp 3 số: ${a} + ${b} + ${c} bằng mấy?`,
-          voiceKey: 'combine'
+          prompt: `Cộng liên tiếp 3 số: ${a} cộng ${b} cộng ${c} bằng mấy?`,
+          voiceKey: 'combine_story'
         };
       }
       if (mode === 'sub3') {
-        const a = randInt(10, maxV), b = randInt(2, 5), c = randInt(1, Math.min(5, a - b - 1));
+        const a = randInt(10, maxV), b = randInt(2, 5), c = randInt(1, Math.max(1, Math.min(5, a - b - 1)));
         const ans = a - b - c;
         return {
           engine, mode, expr: `${a} − ${b} − ${c} = ?`, answer: ans,
           choices: numChoices(ans, 0, maxV),
-          prompt: `Trừ liên tiếp 2 bước: ${a} − ${b} − ${c} còn mấy?`,
-          voiceKey: 'split'
+          prompt: `Trừ liên tiếp 2 bước: ${a} trừ ${b} trừ ${c} còn mấy?`,
+          voiceKey: 'split_story'
         };
       }
       if (mode === 'doubles') {
@@ -445,17 +740,16 @@
           engine, mode, expr: `${n} + ${n} = ?`, answer: ans,
           choices: numChoices(ans, 4, maxV * 2 + 4, CHOICE_COUNT, 2),
           prompt: `Gấp đôi thần tốc: ${n} cộng ${n} bằng bao nhiêu?`,
-          voiceKey: 'combine'
+          voiceKey: 'combine_story'
         };
       }
-      // halves
       const half = randInt(minV, maxV);
       const total = half * 2;
       return {
         engine, mode: 'halves', expr: `Chia đều ${total} quả cho 2 bạn 🐰 🐻`, answer: half,
         choices: numChoices(half, 1, maxV + 2),
         prompt: `Chia đôi công bằng: có ${total} quả táo chia đều cho 2 bạn, mỗi bạn được mấy quả?`,
-        voiceKey: 'split'
+        voiceKey: 'split_story'
       };
     }
 
@@ -467,8 +761,8 @@
       return {
         engine, mode, val, answer: val,
         choices: numChoices(val, Math.max(10, minV - 5), maxV + 5, CHOICE_COUNT, mode === 'tens_only' ? 10 : 1),
-        prompt: `Đếm số bó chục (mỗi bó 10 quả) và quả lẻ — tất cả có bao nhiêu quả táo?`,
-        voiceKey: 'count'
+        prompt: `Đếm số bó chục, mỗi bó 10 quả, và quả lẻ. Tất cả có bao nhiêu quả táo?`,
+        voiceKey: 'tenframe'
       };
     }
 
@@ -490,13 +784,13 @@
       const step = steps[idx % steps.length];
       let start;
       if (step > 0) start = randInt(minV, Math.max(minV, maxV - step * 3));
-      else start = randInt(Math.max(minV, Math.abs(step) * 3 + 2), maxV);
+      else start = randInt(Math.max(minV, Math.abs(step) * 3 + 2), Math.max(maxV, Math.abs(step) * 3 + 2));
       const seq = [start, start + step, start + step * 2, start + step * 3];
       const ans = seq[3];
       return {
         engine, mode: 'seq', seq: [seq[0], seq[1], seq[2], '❓'], step, answer: ans,
         choices: numChoices(ans, 0, maxV + 10, CHOICE_COUNT, Math.abs(step) >= 5 ? 5 : 1),
-        prompt: `Tìm quy luật dãy số (${step > 0 ? '+' + step : step}) rồi điền số tiếp theo vào dấu hỏi chấm!`,
+        prompt: `Tìm quy luật dãy số (${step > 0 ? 'cộng ' + step : 'trừ ' + Math.abs(step)}) rồi điền số tiếp theo vào dấu hỏi chấm!`,
         voiceKey: step > 0 ? 'next1' : 'prev1'
       };
     }
@@ -512,18 +806,18 @@
           engine, mode, groups, per, total, answer: per,
           choices: numChoices(per, 1, 8),
           prompt: `Chia đều ${total} quả táo vào ${groups} giỏ. Mỗi giỏ có mấy quả táo?`,
-          voiceKey: 'split'
+          voiceKey: 'split_story'
         };
       }
       const groupSizes = spec.groupSizes || [2, 3];
       const per = pick(groupSizes);
-      const groups = randInt(2, Math.min(6, Math.floor(maxV / per)));
+      const groups = randInt(2, Math.max(2, Math.min(6, Math.floor(maxV / per))));
       const ans = groups * per;
       return {
         engine, mode: 'mult', groups, per, answer: ans,
-        choices: numChoices(ans, per, maxV + 5, CHOICE_COUNT, per >= 5 ? 5 : 1),
+        choices: numChoices(ans, per, Math.max(maxV + 5, ans + 5), CHOICE_COUNT, per >= 5 ? 5 : 1),
         prompt: `Có ${groups} giỏ táo, mỗi giỏ có ${per} quả. Tất cả có bao nhiêu quả táo?`,
-        voiceKey: 'combine'
+        voiceKey: 'combine_story'
       };
     }
 
@@ -539,7 +833,7 @@
         while (opts.size < CHOICE_COUNT) opts.add(fmt(randInt(1, 12), false));
         return {
           engine, mode, hour, half: false, answer: ans, choices: shuffle(Array.from(opts)),
-          prompt: `Đồng hồ đang chỉ ${hour}:00. Sau 1 giờ nữa sẽ là mấy giờ?`,
+          prompt: `Đồng hồ đang chỉ ${hour} giờ đúng. Sau 1 giờ nữa sẽ là mấy giờ?`,
           voiceKey: 'next1'
         };
       }
@@ -568,8 +862,8 @@
         return {
           engine, mode, pay, price, item: it, answer: `${ans}k`,
           choices: numChoices(ans, 1, pay - 1).map(v => `${v}k`),
-          prompt: `Mua ${it.n} giá ${price}k, đưa cô bán hàng ${pay}k. Được thối lại bao nhiêu?`,
-          voiceKey: 'split'
+          prompt: `Mua ${it.n} giá ${price} nghìn, đưa cô bán hàng ${pay} nghìn. Được thối lại bao nhiêu?`,
+          voiceKey: 'split_story'
         };
       }
       const it1 = items[idx % items.length], it2 = items[(idx + 2) % items.length];
@@ -578,8 +872,8 @@
       return {
         engine, mode: 'total', it1, it2, p1, p2, answer: `${ans}k`,
         choices: numChoices(ans, 4, 20).map(v => `${v}k`),
-        prompt: `Mua ${it1.n} (${p1}k) và ${it2.n} (${p2}k). Hết tất cả bao nhiêu tiền?`,
-        voiceKey: 'combine'
+        prompt: `Mua ${it1.n} ${p1} nghìn và ${it2.n} ${p2} nghìn. Hết tất cả bao nhiêu tiền?`,
+        voiceKey: 'combine_story'
       };
     }
 
@@ -587,16 +881,20 @@
     if (engine === 'geo_measure') {
       if (mode === 'polygons') {
         const bank = [
-          { name: 'Tam giác', sides: 3, svg: '<polygon points="60,12 108,104 12,104" fill="#fb7185" stroke="#be123c" stroke-width="5"/>' },
-          { name: 'Hình vuông', sides: 4, svg: '<rect x="16" y="16" width="88" height="88" fill="#38bdf8" stroke="#0369a1" stroke-width="5"/>' },
-          { name: 'Ngũ giác', sides: 5, svg: '<polygon points="60,10 108,46 90,104 30,104 12,46" fill="#34d399" stroke="#047857" stroke-width="5"/>' },
-          { name: 'Lục giác', sides: 6, svg: '<polygon points="60,10 104,35 104,85 60,110 16,85 16,35" fill="#fbbf24" stroke="#b45309" stroke-width="5"/>' }
+          { name: 'Hình tam giác', sides: 3, voiceKey: 'sh_ask_sides_3', nameVoice: 'name_triangle', svg: '<polygon points="60,12 108,104 12,104" fill="#fb7185" stroke="#be123c" stroke-width="5"/>' },
+          { name: 'Hình vuông', sides: 4, voiceKey: 'sh_ask_sides_4', nameVoice: 'name_square', svg: '<rect x="16" y="16" width="88" height="88" fill="#38bdf8" stroke="#0369a1" stroke-width="5"/>' },
+          { name: 'Hình ngũ giác', sides: 5, voiceKey: 'sh_ask_sides_5', nameVoice: 'name_pentagon', svg: '<polygon points="60,10 108,46 90,104 30,104 12,46" fill="#34d399" stroke="#047857" stroke-width="5"/>' },
+          { name: 'Hình lục giác', sides: 6, voiceKey: 'sh_ask_sides_6', nameVoice: 'name_hexagon', svg: '<polygon points="60,10 104,35 104,85 60,110 16,85 16,35" fill="#fbbf24" stroke="#b45309" stroke-width="5"/>' }
         ];
         const it = bank[idx % bank.length];
+        const opts = shuffle([it.sides, ...shuffle([3, 4, 5, 6].filter(x => x !== it.sides)).slice(0, CHOICE_COUNT - 1)]);
         return {
-          engine, mode, item: it, answer: it.sides, choices: shuffle([3, 4, 5, 6]).slice(0, CHOICE_COUNT).includes(it.sides) ? shuffle([3, 4, 5, 6]) : [3, 4, 5, 6],
-          prompt: `Đếm thật kỹ xem ${it.name} này có tất cả mấy cạnh nhé!`,
-          voiceKey: 'count'
+          engine, mode, item: it, answer: it.sides,
+          answerVoiceKey: String(it.sides),
+          choices: opts.map(v => ({ value: v, label: `${v}`, voiceKey: String(v) })),
+          prompt: `Đây là ${it.name}. Đếm thật kỹ xem ${it.name} này có tất cả mấy cạnh nhé!`,
+          promptVoiceKey: it.voiceKey,
+          voiceKey: it.voiceKey
         };
       }
       if (mode === 'cubes') {
@@ -610,44 +908,55 @@
       }
       if (mode === 'symmetry') {
         const bank = [
-          { q: 'Ghép 2 hình Tam giác vuông bằng nhau tạo thành hình gì?', icon: '📐 + 📐 = ?', ans: 'Hình vuông / Chữ nhật', opts: ['Hình vuông / Chữ nhật', 'Hình tròn', 'Hình ngôi sao', 'Hình bầu dục'] },
-          { q: 'Gấp đôi một tờ giấy Hình vuông theo đường chéo, mở ra ta thấy mấy hình tam giác?', icon: '🟦 ✂️', ans: '2 hình tam giác', opts: ['2 hình tam giác', '3 hình tam giác', '4 hình tròn', '1 hình tròn'] },
-          { q: 'Cắt đôi chiếc bánh Hình tròn qua tâm, ta được 2 nửa giống hệt nhau gọi là gì?', icon: '🍕 ✂️', ans: 'Nửa hình tròn', opts: ['Nửa hình tròn', 'Hình vuông', 'Hình tam giác', 'Hình lục giác'] },
-          { q: 'Hình nào có thể lăn tròn trơn tru trên sàn nhà?', icon: '⚽ 🧊 📦', ans: 'Khối cầu ⚽', opts: ['Khối cầu ⚽', 'Khối lập phương 🧊', 'Khối hộp chữ nhật 📦', 'Kim tự tháp 🔺'] }
+          { q: 'Ghép 2 hình Tam giác vuông bằng nhau tạo thành hình gì?', promptVoiceKey: 'sym_tri2', icon: '📐 + 📐 = ?', ans: 'Hình vuông / Chữ nhật', opts: ['Hình vuông / Chữ nhật', 'Hình tròn', 'Hình ngôi sao', 'Hình bầu dục'] },
+          { q: 'Gấp đôi một tờ giấy Hình vuông theo đường chéo, mở ra ta thấy mấy hình tam giác?', promptVoiceKey: 'sym_fold_sq', icon: '🟦 ✂️', ans: '2 hình tam giác', opts: ['2 hình tam giác', '3 hình tam giác', '4 hình tròn', '1 hình tròn'] },
+          { q: 'Cắt đôi chiếc bánh Hình tròn qua tâm, ta được 2 nửa giống hệt nhau gọi là gì?', promptVoiceKey: 'sym_half_circle', icon: '🍕 ✂️', ans: 'Nửa hình tròn', opts: ['Nửa hình tròn', 'Hình vuông', 'Hình tam giác', 'Hình lục giác'] },
+          { q: 'Hình nào có thể lăn tròn trơn tru trên sàn nhà?', promptVoiceKey: 'sym_roll', icon: '⚽ 🧊 📦', ans: 'Khối cầu ⚽', opts: ['Khối cầu ⚽', 'Khối lập phương 🧊', 'Khối hộp chữ nhật 📦', 'Kim tự tháp 🔺'] }
         ];
         const it = bank[idx % bank.length];
-        return { engine, mode, item: it, answer: it.ans, choices: shuffle(it.opts.slice(0, CHOICE_COUNT)), prompt: it.q, voiceKey: 'count' };
+        const opts = shuffle([it.ans, ...shuffle(it.opts.filter(x => x !== it.ans)).slice(0, CHOICE_COUNT - 1)]);
+        return {
+          engine, mode, item: it, answer: it.ans,
+          answerVoiceKey: getOptionVoiceKey(it.ans),
+          choices: opts.map(v => ({ value: v, label: v, voiceKey: getOptionVoiceKey(v) })),
+          speakChoicesSequentially: true,
+          prompt: it.q,
+          promptVoiceKey: it.promptVoiceKey,
+          voiceKey: it.promptVoiceKey
+        };
       }
       if (mode === 'ruler') {
         const a = randInt(2, 8), b = randInt(2, 8), ans = a + b;
         return {
           engine, mode, a, b, answer: `${ans} cm`,
           choices: numChoices(ans, 4, 18).map(v => `${v} cm`),
-          prompt: `Nối băng giấy dài ${a} cm với băng giấy dài ${b} cm. Tổng độ dài là bao nhiêu?`,
-          voiceKey: 'combine'
+          prompt: `Nối băng giấy dài ${a} xăng ti mét với băng giấy dài ${b} xăng ti mét. Tổng độ dài là bao nhiêu?`,
+          voiceKey: 'combine_story'
         };
       }
-      // balance scale logic
       const bank = [
         { visual: '🍉 > 🍍   và   🍍 > 🍎', q: 'Dưa hấu nặng hơn Dứa, Dứa nặng hơn Táo. Quả nào NẶNG NHẤT?', ans: '🍉 Dưa hấu', opts: ['🍉 Dưa hấu', '🍍 Dứa', '🍎 Táo'] },
         { visual: '🐻 > 🦊   và   🦊 > 🐰', q: 'Gấu nặng hơn Cáo, Cáo nặng hơn Thỏ. Bạn nào NHẸ NHẤT?', ans: '🐰 Thỏ', opts: ['🐰 Thỏ', '🦊 Cáo', '🐻 Gấu'] },
         { visual: '1 🍉 = 2 🍍   và   1 🍍 = 3 🍎', q: '1 quả Dưa hấu nặng bằng 2 quả Dứa, mỗi quả Dứa bằng 3 quả Táo. 1 Dưa hấu bằng mấy Táo?', ans: '6 quả táo', opts: ['6 quả táo', '5 quả táo', '4 quả táo', '3 quả táo'] }
       ];
       const it = bank[idx % bank.length];
-      return { engine, mode: 'scale', item: it, answer: it.ans, choices: shuffle(it.opts), prompt: it.q, voiceKey: 'compare' };
+      const opts = shuffle([it.ans, ...shuffle(it.opts.filter(x => x !== it.ans)).slice(0, Math.min(it.opts.length, CHOICE_COUNT) - 1)]);
+      return { engine, mode: 'scale', item: it, answer: it.ans, choices: opts, prompt: it.q, voiceKey: 'compare' };
     }
 
     // 12. WORD PROBLEMS, BAR CHARTS & LOGIC PUZZLES
     if (engine === 'word_logic') {
       if (mode === 'word_1step') {
         const isAdd = idx % 2 === 0;
-        const a = randInt(8, Math.min(20, maxV - 5));
-        const b = randInt(3, 9);
+        const a = randInt(8, Math.min(20, Math.max(8, maxV - 5)));
+        // FIXED: subtraction always keeps result >= 1 (previously a=8, b=9 gave -1!)
+        const b = isAdd ? randInt(3, 9) : randInt(2, Math.min(9, a - 1));
         const ans = isAdd ? a + b : a - b;
         const story = isAdd
           ? `Thỏ Bông hái được ${a} quả táo 🍎, Sóc Nhỏ tặng thêm ${b} quả nữa. Hỏi Thỏ Bông có tất cả mấy quả?`
           : `Gấu Nâu có ${a} chiếc bánh 🧁, Gấu mời các bạn ăn hết ${b} chiếc. Hỏi Gấu còn lại mấy chiếc?`;
-        return { engine, mode, story, answer: ans, choices: numChoices(ans, 1, maxV + 5), prompt: story, voiceKey: isAdd ? 'combine' : 'split' };
+        const avatar = isAdd ? 'assets/images/tho_bong_3d.jpg' : 'assets/images/gau_nau_3d.jpg';
+        return { engine, mode, story, avatar, answer: ans, choices: numChoices(ans, 1, Math.max(maxV + 5, ans + 4)), prompt: story, voiceKey: isAdd ? 'combine_story' : 'split_story' };
       }
       if (mode === 'word_more_less') {
         const more = idx % 2 === 0;
@@ -656,33 +965,33 @@
         const story = more
           ? `Gấu Nâu có ${a} quả táo 🍎. Sóc Nhỏ có NHIỀU HƠN Gấu ${diff} quả. Hỏi Sóc Nhỏ có mấy quả?`
           : `Thỏ Bông có ${a} bông hoa 🌸. Gấu Nâu có ÍT HƠN Thỏ ${diff} bông. Hỏi Gấu Nâu có mấy bông?`;
-        return { engine, mode, story, answer: ans, choices: numChoices(ans, 1, 28), prompt: story, voiceKey: 'compare' };
+        const avatar = more ? 'assets/images/soc_nho_3d.jpg' : 'assets/images/tho_bong_3d.jpg';
+        return { engine, mode, story, avatar, answer: ans, choices: numChoices(ans, 1, 28), prompt: story, voiceKey: 'compare' };
       }
       if (mode === 'word_2step') {
         const a = randInt(10, 18), b = randInt(3, 6), c = randInt(2, 7);
         const ans = a - b + c;
         const story = `Giỏ táo có ${a} quả 🍎. Thỏ Bông tặng Gấu ${b} quả, rồi lại hái thêm ${c} quả nữa. Bây giờ giỏ có mấy quả?`;
-        return { engine, mode, story, answer: ans, choices: numChoices(ans, 2, 25), prompt: story, voiceKey: 'combine' };
+        return { engine, mode, story, avatar: 'assets/images/tho_bong_3d.jpg', answer: ans, choices: numChoices(ans, 2, 25), prompt: story, voiceKey: 'combine_story' };
       }
       if (mode === 'bar_chart') {
         const v1 = randInt(4, 9), v2 = randInt(2, 8), v3 = randInt(3, 10);
         const vals = [v1, v2, v3];
-        const maxVal = Math.max(...vals), minVal = Math.min(...vals);
-        const ans = maxVal - minVal;
+        const ans = Math.max(...vals) - Math.min(...vals);
         return {
           engine, mode, vals, answer: ans, choices: numChoices(ans, 0, 9),
           prompt: `Nhìn biểu đồ số quả của 3 bạn: Bạn nhiều nhất hơn bạn ít nhất mấy quả?`,
           voiceKey: 'compare'
         };
       }
-      // sudoku / rank logic
       const bank = [
-        { visual: 'Hàng 3 bạn: 🐰 đứng ĐẦU, 🐻 đứng CUỐI', q: 'Có 3 bạn Thỏ 🐰, Sóc 🐿️, Gấu 🐻 xếp hàng. Thỏ đứng đầu, Gấu đứng cuối. Ai đứng GIỮA?', ans: '🐿️ Sóc Nhỏ', opts: ['🐿️ Sóc Nhỏ', '🐰 Thỏ Bông', '🐻 Gấu Nâu'] },
-        { visual: 'Ô vuông 3×3: mỗi hàng đủ 🍎 🍊 🍓\nHàng dưới đã có: 🍎   🍓   ❓', q: 'Mỗi hàng phải có đủ 🍎, 🍊, 🍓 không trùng nhau. Ô ❓ là quả gì?', ans: '🍊 Cam', opts: ['🍊 Cam', '🍎 Táo', '🍓 Dâu'] },
+        { visual: 'Hàng 3 bạn: 🐰 đứng ĐẦU, 🐻 đứng CUỐI', q: 'Có 3 bạn Thỏ, Sóc, Gấu xếp hàng. Thỏ đứng đầu, Gấu đứng cuối. Ai đứng GIỮA?', ans: '🐿️ Sóc Nhỏ', opts: ['🐿️ Sóc Nhỏ', '🐰 Thỏ Bông', '🐻 Gấu Nâu'] },
+        { visual: 'Ô vuông 3×3: mỗi hàng đủ 🍎 🍊 🍓\nHàng dưới đã có: 🍎   🍓   ❓', q: 'Mỗi hàng phải có đủ táo, cam, dâu không trùng nhau. Ô dấu hỏi chấm là quả gì?', ans: '🍊 Cam', opts: ['🍊 Cam', '🍎 Táo', '🍓 Dâu'] },
         { visual: 'Xếp hàng: trước mặt Thỏ có 3 bạn, sau lưng Thỏ có 2 bạn', q: 'Trước mặt Thỏ Bông có 3 bạn, sau lưng có 2 bạn. Tính cả Thỏ Bông thì hàng có tất cả mấy bạn?', ans: '6 bạn', opts: ['6 bạn', '5 bạn', '7 bạn', '4 bạn'] }
       ];
       const it = bank[idx % bank.length];
-      return { engine, mode: 'logic', item: it, answer: it.ans, choices: shuffle(it.opts), prompt: it.q, voiceKey: 'count' };
+      const opts = shuffle([it.ans, ...shuffle(it.opts.filter(x => x !== it.ans)).slice(0, Math.min(it.opts.length, CHOICE_COUNT) - 1)]);
+      return { engine, mode: 'logic', item: it, answer: it.ans, choices: opts, prompt: it.q, voiceKey: 'count' };
     }
 
     // 13. RECORD (MIC SKIP-COUNTING)
@@ -690,7 +999,7 @@
     const step = spec.step || 2;
     return {
       engine: 'record', target, step, answer: 'DONE', choices: [],
-      prompt: `Bấm Micro 🎤 và đọc to dãy đếm nhảy cách ${step} đến ${target} cùng Thỏ Bông nhé!`,
+      prompt: `Bấm Micro và đọc to dãy đếm nhảy cách ${step} đến ${target} cùng Thỏ Bông nhé!`,
       voiceKey: 'record'
     };
   }
@@ -700,7 +1009,7 @@
   // =========================================================
   const nextHref = CFG.day < 60 ? `ngay-${String(CFG.day + 1).padStart(2, '0')}.html` : 'index.html';
   const nextLabel = CFG.day < 60 ? `Sang Ngày ${String(CFG.day + 1).padStart(2, '0')} ➡️` : '🏆 Về Bản Đồ 60 Ngày';
-  document.title = `Ngày ${String(CFG.day).padStart(2, '0')}: ${CFG.title} • Vườn Toán 3D`;
+  document.title = `Ngày ${DAY_PAD}: ${CFG.title} • Vườn Toán 3D`;
 
   document.body.innerHTML = `
   <svg style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">
@@ -727,22 +1036,22 @@
   <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b-4 border-amber-200/80 px-3 py-2 sm:px-5 shadow-md">
     <div class="max-w-4xl mx-auto flex items-center justify-between gap-2">
       <div class="flex items-center gap-2.5 min-w-0">
-        <a href="index.html" title="Về bản đồ 60 ngày"
-          class="toy-btn flex items-center justify-center w-11 h-11 rounded-2xl bg-amber-400 border-b-4 border-amber-600 text-2xl shrink-0 no-underline">🏠</a>
+        <a href="index.html" title="Về Lịch 60 Ngày"
+          class="toy-btn flex items-center justify-center w-11 h-11 rounded-2xl bg-rose-400 border-b-4 border-rose-600 text-2xl shrink-0 no-underline">📅</a>
         <div class="w-11 h-11 shrink-0 bunny-float">
           <img src="assets/images/tho_bong_3d.jpg" alt="Thỏ Bông 3D" class="w-full h-full avatar-3d" />
         </div>
         <div class="truncate">
-          <h1 class="text-base sm:text-xl font-black text-rose-600 leading-tight truncate">Ngày ${String(CFG.day).padStart(2, '0')} • ${CFG.title}</h1>
-          <p class="text-xs font-extrabold text-amber-700 truncate">Cấp độ ${CFG.day}/60 • Giai đoạn ${CFG.phase} • Tăng độ khó mỗi ngày</p>
+          <h1 class="text-base sm:text-xl font-black text-rose-600 leading-tight truncate">Ngày ${DAY_PAD} • ${CFG.title}</h1>
+          <p class="text-xs font-extrabold text-amber-700 truncate">${DATE_SHORT} • Cấp độ ${CFG.day}/60 • Giai đoạn ${CFG.phase}</p>
         </div>
       </div>
       <div class="flex items-center gap-2 shrink-0">
         <span class="hidden sm:inline-flex items-center gap-1 px-3 h-11 rounded-2xl bg-amber-100 border-2 border-amber-300 text-amber-900 font-black text-sm">
           ⏱️ <span id="sessionClockText">30:00</span>
         </span>
-        <button id="btnToggleMusic" type="button" class="toy-btn flex items-center justify-center w-11 h-11 rounded-2xl bg-amber-100 border-2 border-amber-300 border-b-4 text-2xl">🎵</button>
-        <button id="btnToggleVoice" type="button" class="toy-btn flex items-center justify-center w-11 h-11 rounded-2xl bg-sky-100 border-2 border-sky-300 border-b-4 text-2xl">🔊</button>
+        <button id="btnToggleMusic" type="button" title="Bật/tắt nhạc nền" class="toy-btn flex items-center justify-center w-11 h-11 rounded-2xl bg-amber-100 border-2 border-amber-300 border-b-4 text-2xl">🎵</button>
+        <button id="btnToggleVoice" type="button" title="Bật/tắt giọng đọc" class="toy-btn flex items-center justify-center w-11 h-11 rounded-2xl bg-sky-100 border-2 border-sky-300 border-b-4 text-2xl">🔊</button>
       </div>
     </div>
   </header>
@@ -751,14 +1060,16 @@
     <nav id="partStepper" class="glass-panel-3d rounded-2xl p-2 grid grid-cols-5 gap-1.5 text-center"></nav>
 
     <section id="viewIntro" class="glass-panel-3d rounded-3xl p-5 sm:p-7 flex flex-col items-center text-center gap-4 animate-pop">
-      <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-rose-100 border-2 border-rose-300 text-rose-700 font-black text-sm">
-        🚀 CẤP ĐỘ ${CFG.day}/60 • ${CFG.levelBadge}
+      <div class="inline-flex flex-wrap items-center justify-center gap-2 px-4 py-1.5 rounded-full bg-rose-100 border-2 border-rose-300 text-rose-700 font-black text-xs sm:text-sm">
+        <span>📅 ${DATE_LABEL}</span>
+        <span>•</span>
+        <span>🚀 CẤP ĐỘ ${CFG.day}/60 • ${CFG.levelBadge}</span>
       </div>
       <div class="w-28 h-28 sm:w-32 sm:h-32 bunny-float">
         <img src="assets/images/tho_bong_3d.jpg" alt="Thỏ Bông 3D" class="w-full h-full avatar-3d" />
       </div>
       <h2 class="text-2xl sm:text-3xl font-black text-amber-900">${CFG.icon} ${CFG.title}</h2>
-      <p class="text-base sm:text-lg font-extrabold text-amber-800 max-w-xl leading-snug">${CFG.subtitle}</p>
+      <p class="text-base sm:text-lg font-extrabold text-amber-800 max-w-xl leading-snug">${pText(CFG.subtitle)}</p>
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 w-full max-w-2xl text-left">
         <div class="rounded-2xl bg-emerald-50/90 border-2 border-emerald-200 p-3">
           <div class="font-black text-emerald-700 text-sm">1️⃣ Khởi động nhanh</div>
@@ -775,7 +1086,7 @@
       </div>
       <button id="btnStartDay" type="button"
         class="toy-btn shine-3d mt-1 px-8 py-4 rounded-3xl bg-gradient-to-b from-amber-300 via-amber-400 to-orange-500 border-b-[6px] border-amber-700 text-amber-950 font-black text-xl sm:text-2xl shadow-xl">
-        🚀 Bắt đầu Ngày ${String(CFG.day).padStart(2, '0')} cùng Su Chin!
+        🚀 Bắt đầu Ngày ${DAY_PAD} cùng ${getChildName()}!
       </button>
     </section>
 
@@ -786,7 +1097,7 @@
           <div id="starsBar" class="flex items-center gap-1 text-xl"></div>
         </div>
         <div class="flex items-center gap-3 bg-white/85 rounded-2xl p-3 border-2 border-amber-200 shadow-sm">
-          <button id="btnReplayPrompt" type="button" title="Nghe lại"
+          <button id="btnReplayPrompt" type="button" title="Nghe lại câu hỏi"
             class="toy-btn w-12 h-12 rounded-2xl bg-sky-100 border-2 border-sky-300 border-b-4 text-2xl shrink-0">🔊</button>
           <p id="promptText" class="text-base sm:text-xl font-black text-amber-950 leading-snug"></p>
         </div>
@@ -808,7 +1119,7 @@
       <div class="text-6xl bunny-float">🤸‍♀️✨</div>
       <h2 class="text-2xl sm:text-3xl font-black text-emerald-700">Phần 3: Giải lao vận động 2 phút!</h2>
       <p class="text-base sm:text-lg font-extrabold text-amber-900 max-w-lg">
-        Su Chin đứng dậy vươn vai thật cao, vỗ tay ${Math.min(10, 4 + (CFG.day % 6))} cái và hít thở sâu trước khi vào Phần 4 Thử thách nhé!
+        ${getChildName()} đứng dậy vươn vai thật cao, vỗ tay ${Math.min(10, 4 + (CFG.day % 6))} cái và hít thở sâu trước khi vào Phần 4 Thử thách nhé!
       </p>
       <div class="text-4xl font-black text-amber-600 bg-amber-100 px-6 py-3 rounded-2xl border-2 border-amber-300">
         ⏱️ <span id="breakClockText">02:00</span>
@@ -821,7 +1132,7 @@
 
     <section id="viewSummary" class="hidden glass-panel-3d rounded-3xl p-6 sm:p-8 flex-col items-center text-center gap-4 animate-pop">
       <div class="text-7xl bunny-float">${CFG.sticker}</div>
-      <h2 id="sumTitle" class="text-2xl sm:text-4xl font-black text-rose-600">Su Chin Xuất Sắc!</h2>
+      <h2 id="sumTitle" class="text-2xl sm:text-4xl font-black text-rose-600">${getChildName()} Xuất Sắc!</h2>
       <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-100 border-2 border-amber-300 text-amber-900 font-black">
         🏅 Mở khóa huy hiệu: ${CFG.sticker} ${CFG.stickerName}
       </div>
@@ -842,13 +1153,17 @@
       </div>
       <div class="w-full max-w-xl rounded-2xl bg-sky-50/95 border-2 border-sky-200 p-4 text-left">
         <div class="font-black text-sky-800 text-sm">👨‍👩‍👧 Hoạt động 5 phút ngoài đời thực cùng ba mẹ:</div>
-        <p class="text-sm font-bold text-sky-950 mt-1">${CFG.parentTip}</p>
+        <p class="text-sm font-bold text-sky-950 mt-1">${pText(CFG.parentTip)}</p>
       </div>
       <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
         <button id="btnReplayDay" type="button"
           class="toy-btn px-6 py-3.5 rounded-2xl bg-amber-100 border-2 border-amber-300 border-b-4 text-amber-900 font-black text-lg">
-          🔄 Chơi lại Ngày ${String(CFG.day).padStart(2, '0')}
+          🔄 Chơi lại Ngày ${DAY_PAD}
         </button>
+        <a href="index.html"
+          class="toy-btn px-6 py-3.5 rounded-2xl bg-sky-100 border-2 border-sky-300 border-b-4 text-sky-900 font-black text-lg no-underline">
+          📅 Lịch 60 Ngày
+        </a>
         <a href="${nextHref}"
           class="toy-btn shine-3d px-7 py-3.5 rounded-2xl bg-gradient-to-b from-emerald-400 to-emerald-600 border-b-4 border-emerald-800 text-white font-black text-lg no-underline">
           ${nextLabel}
@@ -858,15 +1173,16 @@
   </main>`;
 
   // =========================================================
-  // AUDIO ENGINE (BGM + STUDIO VOICE + APPLAUSE + MIC)
+  // AUDIO ENGINE (BGM + STUDIO VOICE + SHAPE CLIPS + TTS FALLBACK)
   // =========================================================
   let audioCtx = null, bgmAudio = null, currentVoiceAudio = null, voiceToken = 0;
   let mediaRecorder = null, micStream = null, micChunks = [], recAudioUrl = null;
+  let activeHighlightBtn = null;
   const state = {
     activePart: 0, questions: [], qIndex: 0,
     isLocked: false, answeredRight: false, wrongAttempts: 0,
     totalFirstTryRight: 0, totalWrongQ: 0, totalAnswered: 0,
-    musicOn: true, voiceOn: true,
+    musicOn: SHARED.musicOn, voiceOn: SHARED.voiceOn,
     autoNextTimer: null, remindTimer: null, sessionTimer: null, breakTimer: null,
     sessionSecLeft: 1800
   };
@@ -891,6 +1207,14 @@
     btnToggleVoice: document.getElementById('btnToggleVoice')
   };
 
+  function syncAudioButtons() {
+    els.btnToggleMusic.textContent = state.musicOn ? '🎵' : '🔕';
+    els.btnToggleMusic.classList.toggle('opacity-55', !state.musicOn);
+    els.btnToggleVoice.textContent = state.voiceOn ? '🔊' : '🔇';
+    els.btnToggleVoice.classList.toggle('opacity-55', !state.voiceOn);
+  }
+  syncAudioButtons();
+
   function getAudioCtx() {
     if (!audioCtx && (window.AudioContext || window.webkitAudioContext)) {
       audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -904,7 +1228,7 @@
     if (!bgmAudio) {
       bgmAudio = new Audio('assets/audio/bgm_meadow.mp3');
       bgmAudio.loop = true;
-      bgmAudio.volume = 0.24;
+      bgmAudio.volume = 0.22;
     }
     bgmAudio.play().catch(() => {});
   }
@@ -913,10 +1237,11 @@
     if (!state.musicOn) { bgmAudio.pause(); return; }
     if (mode === 'mute') bgmAudio.volume = 0;
     else if (mode === 'duck') bgmAudio.volume = 0.08;
-    else bgmAudio.volume = 0.24;
+    else bgmAudio.volume = 0.22;
   }
 
   function playPopSfx() {
+    if (!state.voiceOn && !state.musicOn) return;
     const ctx = getAudioCtx(); if (!ctx) return;
     const o = ctx.createOscillator(), g = ctx.createGain();
     o.type = 'sine'; o.frequency.setValueAtTime(520, ctx.currentTime);
@@ -927,6 +1252,7 @@
   }
 
   function playCorrectJingle() {
+    if (!state.voiceOn && !state.musicOn) return;
     const ctx = getAudioCtx(); if (!ctx) return;
     [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
       const o = ctx.createOscillator(), g = ctx.createGain();
@@ -938,6 +1264,7 @@
   }
 
   function playWrongSfx() {
+    if (!state.voiceOn) return;
     const ctx = getAudioCtx(); if (!ctx) return;
     const o = ctx.createOscillator(), g = ctx.createGain();
     o.type = 'sine'; o.frequency.setValueAtTime(300, ctx.currentTime);
@@ -947,13 +1274,15 @@
   }
 
   function playApplause(dur = 1.6) {
+    if (!state.voiceOn && !state.musicOn) return;
     const ctx = getAudioCtx(); if (!ctx) return;
+    const clapLen = Math.floor(ctx.sampleRate * 0.07);
+    const buf = ctx.createBuffer(1, clapLen, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let j = 0; j < clapLen; j++) data[j] = (Math.random() * 2 - 1) * Math.exp(-j / (ctx.sampleRate * 0.015));
     const n = Math.floor(dur * 16);
     for (let i = 0; i < n; i++) {
       const t = ctx.currentTime + (i / 16) + Math.random() * 0.04;
-      const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.07), ctx.sampleRate);
-      const data = buf.getChannelData(0);
-      for (let j = 0; j < data.length; j++) data[j] = (Math.random() * 2 - 1) * Math.exp(-j / (ctx.sampleRate * 0.015));
       const src = ctx.createBufferSource(); src.buffer = buf;
       const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1100 + Math.random() * 900; bp.Q.value = 1.4;
       const g = ctx.createGain(); g.gain.setValueAtTime(0.14, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
@@ -961,18 +1290,35 @@
     }
   }
 
+  function clearReadingHighlight() {
+    if (activeHighlightBtn) {
+      activeHighlightBtn.classList.remove('reading-glow');
+      activeHighlightBtn = null;
+    }
+  }
+
   function stopVoice() {
     voiceToken++;
-    if (currentVoiceAudio) { try { currentVoiceAudio.pause(); } catch (e) {} currentVoiceAudio = null; }
-    if (window.speechSynthesis) { try { window.speechSynthesis.cancel(); } catch (e) {} }
+    clearReadingHighlight();
+    if (currentVoiceAudio) { try { currentVoiceAudio.onended = null; currentVoiceAudio.pause(); } catch (e) {} currentVoiceAudio = null; }
+    if ('speechSynthesis' in window) { try { window.speechSynthesis.cancel(); } catch (e) {} }
     setBgmDuck('normal');
+  }
+
+  function getBestViVoice() {
+    if (!('speechSynthesis' in window)) return null;
+    const vs = window.speechSynthesis.getVoices() || [];
+    const vi = vs.filter(v => (v.lang || '').toLowerCase().startsWith('vi'));
+    if (!vi.length) return null;
+    const hints = ['hoaimy', 'linh', 'mai', 'lan', 'my', 'female', 'nu', 'google'];
+    return vi.find(v => hints.some(h => (v.name || '').toLowerCase().includes(h))) || vi[0];
   }
 
   function playVoiceSeq(keys, onDone) {
     stopVoice();
     if (!state.voiceOn) { if (onDone) onDone(); return; }
     const myTok = voiceToken;
-    const valid = keys.filter(k => VOICE_CLIPS[k]);
+    const valid = (Array.isArray(keys) ? keys : [keys]).filter(k => k && VOICE_CLIPS[k]);
     if (!valid.length) { if (onDone) onDone(); return; }
     setBgmDuck('duck');
     let idx = 0;
@@ -983,14 +1329,117 @@
       currentVoiceAudio = audio;
       audio.onended = next;
       audio.onerror = next;
-      audio.play().catch(next);
+      const p = audio.play();
+      if (p && typeof p.catch === 'function') p.catch(next);
     }
     next();
   }
 
+  function playStepsWithHighlight(steps, onDone) {
+    // Each step is { key?: string, text?: string, highlightEl?: HTMLElement, pauseMs?: number }
+    stopVoice();
+    if (!state.voiceOn) { if (onDone) onDone(); return; }
+    const myTok = voiceToken;
+    setBgmDuck('duck');
+    let idx = 0;
+    function runNext() {
+      if (myTok !== voiceToken) return;
+      clearReadingHighlight();
+      if (idx >= steps.length) {
+        setBgmDuck('normal');
+        if (onDone) onDone();
+        return;
+      }
+      const step = steps[idx++];
+      if (step.highlightEl) {
+        step.highlightEl.classList.add('reading-glow');
+        activeHighlightBtn = step.highlightEl;
+      }
+      const after = () => {
+        if (myTok !== voiceToken) return;
+        setTimeout(runNext, step.pauseMs ?? 240);
+      };
+      if (step.key && VOICE_CLIPS[step.key]) {
+        const audio = new Audio(VOICE_CLIPS[step.key]);
+        currentVoiceAudio = audio;
+        audio.onended = after;
+        audio.onerror = after;
+        const p = audio.play();
+        if (p && typeof p.catch === 'function') p.catch(after);
+      } else if (step.text && getBestViVoice()) {
+        try {
+          const u = new SpeechSynthesisUtterance(step.text);
+          u.lang = 'vi-VN';
+          u.voice = getBestViVoice();
+          u.rate = 0.94;
+          u.pitch = 1.06;
+          u.onend = after;
+          u.onerror = after;
+          window.speechSynthesis.speak(u);
+        } catch (e) { after(); }
+      } else {
+        after();
+      }
+    }
+    runNext();
+  }
+
+  function speakViText(text, fallbackKeys, onDone) {
+    if (!state.voiceOn) { if (onDone) onDone(); return; }
+    const viVoice = getBestViVoice();
+    if (!('speechSynthesis' in window) || !viVoice) {
+      playVoiceSeq(fallbackKeys || [], onDone);
+      return;
+    }
+    stopVoice();
+    const myTok = voiceToken;
+    setBgmDuck('duck');
+    try {
+      const clean = String(text).replace(/[❓\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, ' ').replace(/\s+/g, ' ').trim();
+      const u = new SpeechSynthesisUtterance(clean);
+      u.lang = 'vi-VN';
+      u.voice = viVoice;
+      u.rate = 0.95;
+      u.pitch = 1.06;
+      u.onend = () => {
+        if (myTok === voiceToken) { setBgmDuck('normal'); if (onDone) onDone(); }
+      };
+      u.onerror = () => {
+        if (myTok === voiceToken) playVoiceSeq(fallbackKeys || [], onDone);
+      };
+      window.speechSynthesis.speak(u);
+    } catch (e) {
+      playVoiceSeq(fallbackKeys || [], onDone);
+    }
+  }
+
   function playPromptVoice(q, onDone) {
     if (!state.voiceOn) { if (onDone) onDone(); return; }
-    playVoiceSeq([q.voiceKey || 'count'], onDone);
+    // For shape, polygon & symmetry questions: ALWAYS use studio SHAPE_CLIPS + highlight each choice if applicable!
+    if (q.engine === 'shape_solid' || (q.engine === 'geo_measure' && (q.mode === 'polygons' || q.mode === 'symmetry'))) {
+      const steps = [];
+      if (q.promptVoiceKey && VOICE_CLIPS[q.promptVoiceKey]) {
+        steps.push({ key: q.promptVoiceKey, pauseMs: 280 });
+      } else {
+        steps.push({ text: q.prompt, pauseMs: 280 });
+      }
+      if (q.speakChoicesSequentially) {
+        const btns = Array.from(els.choicesArea.querySelectorAll('button[data-choice]'));
+        btns.forEach(btn => {
+          const vk = btn.dataset.voiceKey;
+          const lbl = btn.dataset.label || btn.dataset.choice;
+          if (vk && VOICE_CLIPS[vk]) {
+            steps.push({ key: vk, highlightEl: btn, pauseMs: 280 });
+          } else {
+            steps.push({ text: lbl, highlightEl: btn, pauseMs: 280 });
+          }
+        });
+      }
+      playStepsWithHighlight(steps, onDone);
+      return;
+    }
+    // For all other dynamic questions, read the real Vietnamese question text with fallback to studio VOICE_CLIPS
+    speakViText(q.prompt, [q.voiceKey || 'count'], onDone);
   }
 
   function clearAutoNext() { if (state.autoNextTimer) { clearTimeout(state.autoNextTimer); state.autoNextTimer = null; } }
@@ -1000,8 +1449,8 @@
     state.remindTimer = setTimeout(() => {
       if (state.activePart !== 1 && state.activePart !== 2 && state.activePart !== 4) return;
       if (state.answeredRight || state.isLocked) return;
-      showToast('🐰', 'Su Chin ơi, quay lại chọn đáp án cùng Thỏ Bông nào!', 'amber');
-      playVoiceSeq([pick(['remind1', 'remind2'])]);
+      showToast('🐰', `${getChildName()} ơi, quay lại chọn đáp án cùng Thỏ Bông nào!`, 'amber');
+      playVoiceSeq([pick(['remind_1', 'remind_2'])]);
     }, REMIND_DELAY_MS);
   }
 
@@ -1038,7 +1487,7 @@
   function renderStepper() {
     els.partStepper.innerHTML = '';
     PARTS_META.forEach(p => {
-      const done = state.activePart > p.id, active = state.activePart === p.id;
+      const done = state.activePart > p.id || completedPartsSet.has(p.id), active = state.activePart === p.id;
       const b = document.createElement('div');
       b.className = `rounded-xl px-1.5 py-2 text-xs font-black flex flex-col sm:flex-row items-center justify-center gap-1 ${
         active ? 'bg-amber-400 text-amber-950 shadow' : done ? 'bg-emerald-100 text-emerald-800' : 'bg-white/70 text-amber-900/60'
@@ -1066,19 +1515,21 @@
 
   function startPart(partId) {
     clearAutoNext(); clearRemind(); stopMic(); stopVoice();
+    clearInterval(state.breakTimer); state.breakTimer = null;
     state.activePart = partId;
     renderStepper();
     if (partId === 3) {
       showOnlyView(els.viewBreak);
       let sec = 120;
-      clearInterval(state.breakTimer);
+      els.breakClockText.textContent = '02:00';
+      playVoiceSeq(['break_time']);
       state.breakTimer = setInterval(() => {
         if (sec > 0) sec--;
         els.breakClockText.textContent = `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
       }, 1000);
       return;
     }
-    if (partId === 5) { clearInterval(state.breakTimer); showSummary(); return; }
+    if (partId === 5) { showSummary(); return; }
 
     const pCfg = partId === 1 ? CFG.part1 : (partId === 2 ? CFG.part2 : CFG.part4);
     const list = [];
@@ -1119,7 +1570,7 @@
           <div class="px-5 py-2 rounded-2xl bg-white/90 border-2 border-amber-300 font-black text-2xl sm:text-3xl text-rose-600">${q.a} + ❓ = 10</div></div>`;
       } else if (q.mode === 'make10_add') {
         st.innerHTML = `<div class="flex flex-col items-center gap-3">
-          <div class="flex flex-wrap justify-center gap-3">${renderTenFrameHtml(10, q.a)}${renderTenFrameHtml(q.a + q.b - 10, 0)}</div>
+          <div class="flex flex-wrap justify-center gap-3">${renderTenFrameHtml(10, q.a)}${renderTenFrameHtml(Math.max(0, q.a + q.b - 10), 0)}</div>
           <div class="px-5 py-2 rounded-2xl bg-white/90 border-2 border-amber-300 font-black text-2xl sm:text-3xl text-amber-900">${q.a} + ${q.b} = ❓</div></div>`;
       } else if (q.mode === 'break10_sub') {
         st.innerHTML = `<div class="flex flex-col items-center gap-3">
@@ -1130,8 +1581,9 @@
       }
     } else if (q.engine === 'hop') {
       const step = Math.abs(q.delta);
+      let base = q.delta > 0 ? q.start - step : q.answer - step;
+      if (base < 0) base = q.delta > 0 ? q.start : q.answer;
       const pts = [];
-      const base = q.delta > 0 ? q.start - step : q.answer - step;
       for (let i = 0; i < 5; i++) pts.push(base + i * step);
       st.innerHTML = `<div class="w-full flex flex-col items-center gap-4">
         <div class="px-4 py-1.5 rounded-full bg-amber-100 border-2 border-amber-300 font-black text-amber-900">
@@ -1182,8 +1634,8 @@
       st.innerHTML = `<div class="flex flex-col items-center gap-3">
         ${q.mode === 'share' ? `<div class="px-4 py-1.5 rounded-full bg-rose-100 border-2 border-rose-300 font-black text-rose-800">Tổng cộng: ${q.total} quả 🍎 chia đều cho ${q.groups} giỏ</div>` : ''}
         <div class="flex flex-wrap justify-center gap-3">
-          ${Array.from({length: gCount}).map(() => `<div class="p-3 rounded-2xl bg-amber-50 border-3 border-amber-400 shadow flex flex-col items-center min-w-[78px]">
-            <div class="flex flex-wrap justify-center gap-0.5 max-w-[72px]">${q.mode === 'share' ? '<span class="text-3xl">❓</span>' : Array.from({length: Math.min(q.per, 10)}).map(() => '<span class="text-lg">🍎</span>').join('')}</div>
+          ${Array.from({ length: gCount }).map(() => `<div class="p-3 rounded-2xl bg-amber-50 border-3 border-amber-400 shadow flex flex-col items-center min-w-[78px]">
+            <div class="flex flex-wrap justify-center gap-0.5 max-w-[72px]">${q.mode === 'share' ? '<span class="text-3xl">❓</span>' : Array.from({ length: Math.min(q.per, 10) }).map(() => '<span class="text-lg">🍎</span>').join('')}</div>
             <div class="text-xs font-black text-amber-800 mt-1">${perShow} quả</div>
           </div>`).join('')}
         </div></div>`;
@@ -1206,7 +1658,10 @@
       }
     } else if (q.engine === 'geo_measure') {
       if (q.mode === 'polygons') {
-        st.innerHTML = `<div class="p-5 rounded-3xl bg-white/95 border-4 border-amber-300 shadow"><svg viewBox="0 0 120 120" class="w-36 h-36">${q.item.svg}</svg></div>`;
+        st.innerHTML = `<div class="p-5 rounded-3xl bg-white/95 border-4 border-amber-300 shadow flex flex-col items-center gap-2">
+          <svg viewBox="0 0 120 120" class="w-36 h-36">${q.item.svg}</svg>
+          <span class="px-3.5 py-1 rounded-full bg-amber-100 border border-amber-300 font-black text-amber-900 text-sm">${q.item.name}</span>
+        </div>`;
       } else if (q.mode === 'cubes') {
         st.innerHTML = `<div class="p-4 rounded-3xl bg-white/95 border-4 border-amber-300 shadow">${renderCubesSvg(q.cols)}</div>`;
       } else if (q.mode === 'ruler') {
@@ -1239,14 +1694,35 @@
         </div>`;
       } else {
         st.innerHTML = `<div class="flex items-center gap-4 p-5 rounded-3xl bg-white/95 border-4 border-amber-300 shadow max-w-xl">
-          <img src="assets/images/gau_nau_3d.jpg" class="w-20 h-20 avatar-3d shrink-0"/>
+          <img src="${q.avatar || 'assets/images/gau_nau_3d.jpg'}" class="w-20 h-20 avatar-3d shrink-0"/>
           <p class="text-lg sm:text-xl font-black text-amber-950 text-left leading-snug">${q.story}</p>
         </div>`;
       }
     } else if (q.engine === 'shape_solid') {
-      st.innerHTML = `<div class="p-6 rounded-3xl bg-white/95 border-4 border-amber-300 shadow-lg flex flex-col items-center justify-center gap-2">
-        ${q.svgKind ? renderSolidSvg(q.svgKind) : `<div class="text-6xl sm:text-7xl tracking-widest">${q.emoji}</div>`}
-      </div>`;
+      if (q.shapeMode === 'pick_shape' || q.shapeMode === 'pick_obj') {
+        const wrap = document.createElement('div');
+        wrap.className = 'p-5 sm:p-6 rounded-3xl bg-white/95 border-4 border-sky-300 shadow-lg flex flex-col items-center justify-center gap-3 text-center max-w-lg';
+        wrap.innerHTML = `
+          <div class="w-20 h-20 bunny-float"><img src="assets/images/tho_bong_3d.jpg" alt="Thỏ Bông" class="w-full h-full avatar-3d"/></div>
+          <div class="text-xs sm:text-sm font-black text-sky-700 uppercase tracking-wider">🔊 Nghe Thỏ Bông đọc tên hình rồi chọn bên dưới nhé!</div>
+          <button id="btnShapeSpeakTarget" type="button"
+            class="toy-btn shine-3d px-6 py-3 rounded-2xl bg-gradient-to-b from-amber-200 to-amber-400 border-b-4 border-amber-600 text-amber-950 font-black text-2xl sm:text-3xl flex items-center gap-2.5 shadow-md">
+            <span>🔊</span>
+            <span>${q.targetLabel}</span>
+          </button>
+        `;
+        wrap.querySelector('#btnShapeSpeakTarget').addEventListener('click', (e) => {
+          e.stopPropagation();
+          clearRemind();
+          playPromptVoice(q, () => arm5SecondReminder());
+        });
+        st.appendChild(wrap);
+      } else {
+        st.innerHTML = `<div class="p-6 rounded-3xl bg-white/95 border-4 border-amber-300 shadow-lg flex flex-col items-center justify-center gap-2">
+          ${q.svgKind ? renderSolidSvg(q.svgKind) : `<div class="text-6xl sm:text-7xl tracking-widest">${q.emoji}</div>`}
+          <div class="text-xs font-extrabold text-amber-700">🔊 Bấm biểu tượng loa ở từng nút để nghe tên hình nhé!</div>
+        </div>`;
+      }
     } else if (q.engine === 'record') {
       const box = document.createElement('div');
       box.className = 'flex flex-col items-center gap-4 p-5 rounded-3xl bg-white/95 border-4 border-rose-300 shadow-lg w-full max-w-md';
@@ -1287,24 +1763,62 @@
       });
     }
 
-    // RENDER CHOICES
+    // RENDER CHOICES (WITH 🔊 SHAPE-NAME READER ON ALL SHAPES, OBJECTS, POLYGONS & COMPARISONS)
     els.choicesArea.innerHTML = '';
     const palette = [
-      'from-amber-200 to-amber-300 border-amber-500 text-amber-950',
-      'from-sky-200 to-sky-300 border-sky-500 text-sky-950',
-      'from-emerald-200 to-emerald-300 border-emerald-500 text-emerald-950',
-      'from-rose-200 to-rose-300 border-rose-500 text-rose-950'
+      'from-amber-100 to-amber-200 border-amber-500 text-amber-950',
+      'from-sky-100 to-sky-200 border-sky-500 text-sky-950',
+      'from-emerald-100 to-emerald-200 border-emerald-500 text-emerald-950',
+      'from-rose-100 to-rose-200 border-rose-500 text-rose-950'
     ];
     q.choices.forEach((ch, ci) => {
+      const isObj = typeof ch === 'object' && ch !== null;
+      const val = isObj ? ch.value : ch;
+      const lbl = isObj ? (ch.label ?? String(ch.value)) : String(ch);
+      const vk = isObj ? ch.voiceKey : getOptionVoiceKey(val);
+
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.dataset.choice = String(ch);
-      const isLong = String(ch).length > 5;
-      btn.className = `toy-btn choice-3d bg-gradient-to-b ${palette[ci % palette.length]} border-b-[6px] rounded-3xl font-black ${
-        isLong ? 'px-5 py-3.5 text-lg sm:text-xl min-w-[140px]' : 'min-w-[88px] sm:min-w-[104px] h-20 sm:h-24 px-5 text-3xl sm:text-4xl'
-      }`;
-      btn.textContent = ch;
-      btn.addEventListener('click', () => handleChoice(ch, btn));
+      btn.dataset.choice = String(val);
+      btn.dataset.label = lbl;
+      if (vk) btn.dataset.voiceKey = vk;
+
+      if (isObj && ch.svgKind) {
+        // Big 2D/3D SVG shape card!
+        btn.className = `toy-btn choice-3d shape-card-choice bg-white border-4 border-sky-300 border-b-[6px] rounded-3xl shadow-md hover:border-amber-400`;
+        btn.innerHTML = `${renderSolidSvg(ch.svgKind)}<span class="shape-reveal-label hidden mt-1 text-xs sm:text-sm font-black text-emerald-800">${lbl}</span>`;
+      } else if (isObj && ch.emoji) {
+        // Real-world object picture card!
+        btn.className = `toy-btn choice-3d shape-card-choice bg-gradient-to-b ${palette[ci % palette.length]} border-b-[6px] rounded-3xl`;
+        btn.innerHTML = `<span class="text-5xl sm:text-6xl leading-none">${ch.emoji}</span><span class="mt-1.5 text-xs sm:text-sm font-black">${lbl}</span>`;
+      } else if (isObj && ch.sym) {
+        // Comparison operator card (>, <, =) with Vietnamese label
+        btn.className = `toy-btn choice-3d relative bg-gradient-to-b ${palette[ci % palette.length]} border-b-[6px] rounded-3xl font-black px-5 py-3 min-w-[104px] sm:min-w-[122px] flex flex-col items-center`;
+        btn.innerHTML = `<span class="text-4xl sm:text-5xl leading-none">${ch.sym}</span><span class="text-xs font-black mt-1">${lbl}</span>`;
+      } else {
+        const isLong = lbl.length > 5;
+        btn.className = `toy-btn choice-3d relative bg-gradient-to-b ${palette[ci % palette.length]} border-b-[6px] rounded-3xl font-black ${
+          isLong ? 'px-5 pr-11 py-3.5 text-base sm:text-xl min-w-[155px]' : 'min-w-[88px] sm:min-w-[104px] h-20 sm:h-24 px-5 text-3xl sm:text-4xl'
+        }`;
+        btn.textContent = lbl;
+      }
+
+      // Add corner mini 🔊 button to hear this choice's name read aloud (without triggering answer check!)
+      if (vk && VOICE_CLIPS[vk] && (isObj && (ch.svgKind || ch.emoji || ch.sym) || q.engine === 'shape_solid' || (q.engine === 'geo_measure' && q.mode === 'symmetry'))) {
+        const spk = document.createElement('span');
+        spk.className = 'choice-speaker-btn';
+        spk.title = `Nghe tên: ${lbl}`;
+        spk.textContent = '🔊';
+        spk.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          ev.preventDefault();
+          clearRemind();
+          playStepsWithHighlight([{ key: vk, highlightEl: btn, pauseMs: 120 }], () => arm5SecondReminder());
+        });
+        btn.appendChild(spk);
+      }
+
+      btn.addEventListener('click', () => handleChoice(val, btn));
       els.choicesArea.appendChild(btn);
     });
 
@@ -1314,6 +1828,8 @@
   function handleChoice(chosen, btnEl) {
     if (state.isLocked || state.answeredRight) return;
     const q = state.questions[state.qIndex];
+    const isShapeQ = q.engine === 'shape_solid' || (q.engine === 'geo_measure' && q.mode === 'polygons');
+
     if (String(chosen) === String(q.answer)) {
       state.isLocked = true; state.answeredRight = true;
       clearRemind();
@@ -1321,22 +1837,51 @@
       if (state.wrongAttempts === 0) state.totalFirstTryRight++;
       else state.totalWrongQ++;
 
-      if (btnEl) btnEl.classList.add('ring-4', 'ring-emerald-400', 'scale-105');
-      showToast('🎉', 'Chính xác rồi! Su Chin giỏi quá đi!', 'emerald');
-      playCorrectJingle(); playApplause(1.5);
+      if (btnEl) {
+        btnEl.classList.add('ring-4', 'ring-emerald-400', 'scale-105');
+        const rv = btnEl.querySelector('.shape-reveal-label');
+        if (rv) rv.classList.remove('hidden');
+      }
+      // Also reveal labels on all SVG cards after answering correctly
+      els.choicesArea.querySelectorAll('.shape-reveal-label').forEach(el => el.classList.remove('hidden'));
+
+      const okMsg = isShapeQ
+        ? `Chính xác! Đây là ${q.engine === 'geo_measure' ? `${q.item.name} (${q.answer} cạnh)` : q.answer}!`
+        : `Chính xác rồi! ${getChildName()} giỏi quá đi!`;
+      showToast('🎉', okMsg, 'emerald');
+      playCorrectJingle(); playApplause(1.4);
       if (typeof confetti === 'function') confetti({ particleCount: 55, spread: 70, origin: { y: 0.65 } });
-      playVoiceSeq([pick(['praise1', 'praise2', 'praise3', 'praise4'])]);
+
+      if (isShapeQ && q.answerVoiceKey && VOICE_CLIPS[q.answerVoiceKey]) {
+        const seq = ['sh_here_is', q.answerVoiceKey];
+        if (q.shapeConfirmVoice && VOICE_CLIPS[q.shapeConfirmVoice]) seq.push(q.shapeConfirmVoice);
+        seq.push(pick(['praise_1', 'praise_2', 'praise_3']));
+        playVoiceSeq(seq);
+      } else {
+        playVoiceSeq([pick(['praise_1', 'praise_2', 'praise_3'])]);
+      }
+
       syncNextBtn(true);
       clearAutoNext();
       state.autoNextTimer = setTimeout(() => goNextQuestion(true), AUTO_NEXT_DELAY_MS);
     } else {
       state.wrongAttempts++;
-      if (btnEl) { btnEl.classList.add('animate-shake', 'opacity-60'); setTimeout(() => btnEl.classList.remove('animate-shake'), 450); }
+      if (btnEl) { btnEl.classList.add('animate-shake', 'opacity-65'); setTimeout(() => btnEl.classList.remove('animate-shake'), 450); }
       playWrongSfx();
-      showToast('💛', 'Chưa đúng rồi, Su Chin tính lại thật kỹ nhé!', 'rose');
-      playVoiceSeq([pick(['retry1', 'retry2'])], () => arm5SecondReminder());
+
+      const wrongVk = btnEl && btnEl.dataset.voiceKey;
+      const wrongLbl = btnEl && (btnEl.dataset.label || chosen);
+      if (isShapeQ && wrongVk && VOICE_CLIPS[wrongVk]) {
+        showToast('💛', `Đó là ${wrongLbl}! ${getChildName()} chọn lại nhé!`, 'rose');
+        playVoiceSeq(['sh_that_is', wrongVk, pick(['encourage_1', 'encourage_2'])], () => arm5SecondReminder());
+      } else {
+        showToast('💛', `Chưa đúng rồi, ${getChildName()} tính lại thật kỹ nhé!`, 'rose');
+        playVoiceSeq([pick(['encourage_1', 'encourage_2'])], () => arm5SecondReminder());
+      }
+
       if (state.wrongAttempts >= 2) {
-        const rb = els.choicesArea.querySelector(`[data-choice="${String(q.answer).replace(/"/g, '\\"')}"]`);
+        const allBtns = Array.from(els.choicesArea.querySelectorAll('button[data-choice]'));
+        const rb = allBtns.find(b => b.dataset.choice === String(q.answer));
         if (rb) rb.classList.add('hint-pulse');
       }
     }
@@ -1348,6 +1893,9 @@
     state.isLocked = false; state.answeredRight = false; syncNextBtn(false);
     state.qIndex++;
     if (state.qIndex >= state.questions.length) {
+      // Save completed part immediately to localStorage synced with index.html!
+      completedPartsSet.add(state.activePart);
+      saveDayProgress(state.activePart === 4, null);
       if (state.activePart === 1) startPart(2);
       else if (state.activePart === 2) startPart(3);
       else if (state.activePart === 4) startPart(5);
@@ -1356,18 +1904,20 @@
 
   function showSummary() {
     showOnlyView(els.viewSummary);
-    try { localStorage.setItem(`suchin_day_${String(CFG.day).padStart(2, '0')}_done`, '1'); } catch (e) {}
     const total = Math.max(state.totalAnswered, CFG.part1.count + CFG.part2.count + CFG.part4.count);
     const right = Math.min(total, state.totalFirstTryRight);
     const wrong = Math.max(0, total - right);
+    completedPartsSet.add(1); completedPartsSet.add(2); completedPartsSet.add(4);
+    saveDayProgress(true, { right, total });
+    renderStepper();
 
     document.getElementById('statCorrectCount').textContent = right;
     document.getElementById('statWrongCount').textContent = wrong;
     document.getElementById('statTotalCount').textContent = total;
-    document.getElementById('sumTitle').textContent = wrong === 0 ? 'Su Chin Siêu Xuất Sắc!' : 'Su Chin Giỏi Quá Đi!';
+    document.getElementById('sumTitle').textContent = wrong === 0 ? `${getChildName()} Siêu Xuất Sắc!` : `${getChildName()} Giỏi Quá Đi!`;
     document.getElementById('sumPraiseBanner').textContent = wrong === 0
-      ? `🌟 Tuyệt đối! Su Chin chinh phục Cấp độ ${CFG.day}/60 với ${right}/${total} câu đúng ngay lần đầu!`
-      : `👏 Hoan hô Su Chin hoàn thành Cấp độ ${CFG.day}/60! Đúng ngay ${right} câu, làm lại ${wrong} câu — tiến bộ vượt bậc!`;
+      ? `🌟 Tuyệt đối! ${getChildName()} chinh phục Cấp độ ${CFG.day}/60 với ${right}/${total} câu đúng ngay lần đầu!`
+      : `👏 Hoan hô ${getChildName()} hoàn thành Cấp độ ${CFG.day}/60! Đúng ngay ${right} câu, làm lại ${wrong} câu — tiến bộ vượt bậc!`;
 
     playCorrectJingle(); playApplause(2.0);
     if (typeof confetti === 'function') {
@@ -1392,26 +1942,41 @@
       document.body.appendChild(el); setTimeout(() => el.remove(), 740);
     }
   }
+
   document.addEventListener('pointerdown', (e) => {
     ensureBgm();
     const b = e.target && e.target.closest('button, a');
     if (b && !b.disabled) { spawnSparkles(e.clientX, e.clientY); playPopSfx(); }
   });
-  document.getElementById('btnStartDay').addEventListener('click', () => { ensureBgm(); startSessionClock(); startPart(1); });
-  document.getElementById('btnReplayPrompt').addEventListener('click', () => { const q = state.questions[state.qIndex]; if (q) playPromptVoice(q, () => arm5SecondReminder()); });
+  document.getElementById('btnStartDay').addEventListener('click', () => {
+    ensureBgm();
+    startSessionClock();
+    startPart(1);
+  });
+  document.getElementById('btnReplayPrompt').addEventListener('click', () => {
+    const q = state.questions[state.qIndex];
+    if (q) playPromptVoice(q, () => arm5SecondReminder());
+  });
   els.btnNextQuestion.addEventListener('click', () => goNextQuestion(true));
   document.getElementById('btnFinishBreak').addEventListener('click', () => startPart(4));
-  document.getElementById('btnReplayDay').addEventListener('click', () => { state.totalFirstTryRight = 0; state.totalWrongQ = 0; state.totalAnswered = 0; startPart(1); });
+  document.getElementById('btnReplayDay').addEventListener('click', () => {
+    clearInterval(state.breakTimer); state.breakTimer = null;
+    state.totalFirstTryRight = 0; state.totalWrongQ = 0; state.totalAnswered = 0;
+    state.sessionSecLeft = 1800;
+    els.sessionClockText.textContent = '30:00';
+    startPart(1);
+  });
   els.btnToggleMusic.addEventListener('click', () => {
-    state.musicOn = !state.musicOn; els.btnToggleMusic.textContent = state.musicOn ? '🎵' : '🔕';
-    els.btnToggleMusic.classList.toggle('opacity-55', !state.musicOn);
+    state.musicOn = !state.musicOn;
+    syncAudioButtons();
     if (state.musicOn) ensureBgm(); else setBgmDuck('normal');
   });
   els.btnToggleVoice.addEventListener('click', () => {
-    state.voiceOn = !state.voiceOn; els.btnToggleVoice.textContent = state.voiceOn ? '🔊' : '🔇';
-    els.btnToggleVoice.classList.toggle('opacity-55', !state.voiceOn);
+    state.voiceOn = !state.voiceOn;
+    syncAudioButtons();
     if (!state.voiceOn) stopVoice();
   });
 
+  if ('speechSynthesis' in window) window.speechSynthesis.getVoices();
   renderStepper();
 })();

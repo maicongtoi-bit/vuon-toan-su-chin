@@ -7,6 +7,7 @@
   <meta name="description" content="Lộ trình 60 ngày vui học Toán cùng Thỏ Bông dành cho bé Su Chin (bắt đầu Ngày 1 từ 28/12/2026)." />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <script src="assets/audio/voice_clips.js"></script>
   <script src="lich-60-ngay.js"></script>
   <style>
     * {
@@ -210,7 +211,7 @@
 
   <!-- PIXAR 3D CINEMATIC ORCHARD BACKDROP + FIREFLIES -->
   <div class="garden-bg" aria-hidden="true">
-    <img src="assets/orchard-bg.jpg" alt="" class="cinema-bg-img" />
+    <img src="assets/images/bg_orchard_3d.jpg" alt="" class="cinema-bg-img" />
     <div class="cinema-vignette"></div>
     <span class="firefly" style="left:12%;top:72%;--dur:7.5s;--del:0s"></span>
     <span class="firefly" style="left:24%;top:58%;--dur:9s;--del:1.4s"></span>
@@ -229,7 +230,7 @@
       <div class="flex items-center gap-2.5 min-w-0">
         <button id="btnHeaderBunny" type="button" title="Nghe Thỏ Bông chào bé"
           class="toy-btn w-12 h-12 rounded-full p-0 shrink-0 bunny-float">
-          <img src="assets/bunny-3d.jpg" alt="Thỏ Bông" class="w-full h-full avatar-3d" />
+          <img src="assets/images/tho_bong_3d.jpg" alt="Thỏ Bông" class="w-full h-full avatar-3d" />
         </button>
         <div class="truncate">
           <h1 id="headerMainTitle" class="text-base sm:text-xl font-black text-rose-600 leading-tight truncate">
@@ -281,7 +282,7 @@
         <div class="flex items-center gap-3.5 sm:gap-4 min-w-0">
           <button id="btnHeroBunny" type="button" title="Chạm nghe Thỏ Bông chào bé"
             class="toy-btn w-20 h-20 sm:w-24 sm:h-24 rounded-full p-0 shrink-0 bunny-float shadow-xl">
-            <img src="assets/bunny-3d.jpg" alt="Thỏ Bông" class="w-full h-full avatar-3d" />
+            <img src="assets/images/tho_bong_3d.jpg" alt="Thỏ Bông" class="w-full h-full avatar-3d" />
           </button>
           <div class="min-w-0">
             <div class="flex flex-wrap items-center gap-1.5 mb-1">
@@ -473,11 +474,11 @@
           </select>
         </div>
 
-        <!-- 4. How to add Day 2..60 tip -->
+        <!-- 4. System Sync Status & Guide -->
         <div class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-950 space-y-1">
-          <div class="font-black text-sm text-emerald-800">📘 Cách thêm bài Ngày 2 → Ngày 60:</div>
-          <p>1. Đặt file bài mới tên <code class="px-1.5 py-0.5 rounded bg-white border border-emerald-200 font-mono">ngay-02.html</code>, <code class="px-1.5 py-0.5 rounded bg-white border border-emerald-200 font-mono">ngay-03.html</code>... vào cùng thư mục.</p>
-          <p>2. Nháy đúp <code class="px-1.5 py-0.5 rounded bg-white border border-emerald-200 font-mono">dua-len-github.bat</code> (hoặc tải file lên kho GitHub) — trang chủ sẽ tự động mở nút Vào học!</p>
+          <div class="font-black text-sm text-emerald-800">✅ Đã đồng bộ đủ 60 ngày bài học!</div>
+          <p>Trọn bộ từ <code class="px-1.5 py-0.5 rounded bg-white border border-emerald-200 font-mono">ngay-01.html</code> đến <code class="px-1.5 py-0.5 rounded bg-white border border-emerald-200 font-mono">ngay-60.html</code> đã sẵn sàng. Tên bé và tiến độ được tự động lưu đồng bộ giữa trang chủ và từng ngày học.</p>
+          <p>Khi muốn cập nhật thêm bài lên GitHub, chỉ cần tải tệp thay đổi lên kho <code class="px-1.5 py-0.5 rounded bg-white border border-emerald-200 font-mono">maicongtoi-bit/vuon-toan-su-chin</code>.</p>
         </div>
 
         <!-- 5. Reset Progress -->
@@ -625,14 +626,15 @@
         });
       }
 
-      function playClip(src) {
+      function playClip(srcOrKey) {
         if (!state.voiceOn) return;
         try {
           if (currentAudio) {
             currentAudio.pause();
             currentAudio.currentTime = 0;
           }
-          const a = new Audio(src);
+          const resolved = (window.VOICE_CLIPS && window.VOICE_CLIPS[srcOrKey]) || srcOrKey;
+          const a = new Audio(resolved);
           a.volume = 1.0;
           currentAudio = a;
           const p = a.play();
@@ -761,7 +763,7 @@
       function getDayLiveProgress(dayNum) {
         const info = getDayInfo(dayNum);
         let doneStages = 0;
-        let totalStages = info.totalStages || 10;
+        let totalStages = info.totalStages || (dayNum === 1 ? 10 : 3);
         let isCompleted = state.completedDays.includes(dayNum);
 
         try {
@@ -769,11 +771,20 @@
           const raw = localStorage.getItem(rawKey);
           if (raw) {
             const parsed = JSON.parse(raw);
+            if (typeof parsed.totalStages === 'number' && parsed.totalStages > 0) {
+              totalStages = parsed.totalStages;
+            }
             if (Array.isArray(parsed.completedStages)) {
               doneStages = parsed.completedStages.length;
               if (doneStages >= totalStages) isCompleted = true;
             }
             if (parsed.dayCompleted === true) isCompleted = true;
+          }
+          if (!isCompleted && dayNum >= 2) {
+            if (localStorage.getItem(`suchin_day_${pad2(dayNum)}_done`) === '1') {
+              isCompleted = true;
+              doneStages = totalStages;
+            }
           }
         } catch (e) {}
 
@@ -827,11 +838,12 @@
           }));
         } catch (e) {}
 
-        // Keep childName synced into ngay-01.html storage as well
+        // Keep childName & voiceOn synced into ngay-01.html storage as well
         try {
           const raw1 = localStorage.getItem(DAY1_STORAGE_KEY);
           const p1 = raw1 ? JSON.parse(raw1) : {};
           p1.childName = state.childName;
+          p1.voiceOn = state.voiceOn;
           localStorage.setItem(DAY1_STORAGE_KEY, JSON.stringify(p1));
         } catch (e) {}
       }
@@ -840,6 +852,12 @@
         const idx = state.completedDays.indexOf(dayNum);
         if (idx >= 0) {
           state.completedDays.splice(idx, 1);
+          try {
+            if (dayNum >= 2) {
+              localStorage.removeItem(`suchin_day_${pad2(dayNum)}_done`);
+              localStorage.removeItem(`vuon_toan_su_chin_ngay_${pad2(dayNum)}`);
+            }
+          } catch (e) {}
           showToast('🔄', `Đã bỏ đánh dấu hoàn thành Ngày ${dayNum}`, false);
         } else {
           state.completedDays.push(dayNum);
@@ -992,14 +1010,15 @@
         const progRow = document.getElementById('heroLessonProgressRow');
         progRow.innerHTML = '';
 
-        if (spotlightDay.dayNum === 1 || prog.doneStages > 0 || prog.isCompleted) {
+        if (todayNum >= 1 || prog.doneStages > 0 || prog.isCompleted) {
           const pill = document.createElement('span');
           pill.className = prog.isCompleted
             ? 'inline-flex items-center gap-1 px-3 py-1 rounded-full bg-emerald-100 border border-emerald-300 text-emerald-800 font-black text-xs'
             : 'inline-flex items-center gap-1 px-3 py-1 rounded-full bg-sky-100 border border-sky-300 text-sky-800 font-black text-xs';
+          const stageWord = spotlightDay.dayNum === 1 ? 'chặng' : 'phần';
           pill.textContent = prog.isCompleted
-            ? `✅ ${cname} đã hoàn thành xuất sắc (${prog.doneStages}/${prog.totalStages} chặng ⭐)`
-            : `🎯 Tiến độ bài hôm nay: ${prog.doneStages}/${prog.totalStages} chặng`;
+            ? `✅ ${cname} đã hoàn thành xuất sắc (${prog.doneStages}/${prog.totalStages} ${stageWord} ⭐)`
+            : `🎯 Tiến độ bài hôm nay: ${prog.doneStages}/${prog.totalStages} ${stageWord}`;
           progRow.appendChild(pill);
         }
 
@@ -1083,7 +1102,7 @@
 
         if (!effectiveUnlocked) {
           playGentleLockSfx();
-          playClip('assets/encourage.mp3');
+          playClip('encourage_2');
           if (cardEl) {
             cardEl.classList.remove('animate-shake');
             void cardEl.offsetWidth;
@@ -1095,6 +1114,7 @@
           return;
         }
 
+        // Check also if the file is ready & unlocked
         if (info.hasFile) {
           playMagicChime();
           window.location.href = info.file;
@@ -1244,7 +1264,7 @@
                 statusBadge = `<span class="px-2 py-0.5 rounded-full bg-white/30 text-white font-black text-[10px]">🔓 Vào học</span>`;
               }
               footerStatus = prog.doneStages > 0
-                ? `Tiến độ: ${prog.doneStages}/${prog.totalStages} ⭐`
+                ? (dayNum === 1 ? `Tiến độ: ${prog.doneStages}/${prog.totalStages} ⭐` : `Phần: ${prog.doneStages}/${prog.totalStages} ⭐`)
                 : 'Vào học ngay ➡️';
             } else {
               // Unlocked (by date or parent preview), waiting for file ngay-XX.html
@@ -1521,7 +1541,7 @@
       function greetChild() {
         getAudioContext();
         playMagicChime();
-        playClip('assets/welcome.mp3');
+        playClip('welcome');
         showToast('🐰', `Thỏ Bông chào bé ${state.childName}! Chúc con một ngày học thật vui!`, true);
       }
 
@@ -1534,7 +1554,7 @@
         savePortalState();
         renderHeaderAndHero();
         if (state.voiceOn) {
-          playClip('assets/praise.mp3');
+          playClip('praise_1');
           showToast('🔊', 'Đã bật âm thanh Thỏ Bông!', true);
         } else {
           if (currentAudio) currentAudio.pause();
@@ -1611,6 +1631,12 @@
         state.completedDays = [];
         state.parentPreviewAll = false;
         state.simulatedDayNum = null;
+        for (let d = 2; d <= TOTAL_DAYS; d++) {
+          try {
+            localStorage.removeItem(`suchin_day_${pad2(d)}_done`);
+            localStorage.removeItem(`vuon_toan_su_chin_ngay_${pad2(d)}`);
+          } catch (e) {}
+        }
         document.getElementById('selSimDate').value = 'real';
         savePortalState();
         closeModal('modalParent');
