@@ -1,0 +1,1641 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Hành Trình 60 Ngày — Vườn Toán Của Bé Su Chin</title>
+  <meta name="description" content="Lộ trình 60 ngày vui học Toán cùng Thỏ Bông dành cho bé Su Chin (bắt đầu Ngày 1 từ 28/12/2026)." />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <script src="lich-60-ngay.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    body {
+      font-family: 'Inter', 'Nunito', 'Arial Rounded MT Bold', system-ui, -apple-system, sans-serif;
+      background: linear-gradient(178deg, #83dafa 0%, #ccf5ff 36%, #fffacc 72%, #c9f093 100%);
+      min-height: 100vh;
+      overflow-x: hidden;
+      color: #174b4a;
+    }
+
+    /* Pixar 3D Animated Orchard Backdrop */
+    .garden-bg {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      overflow: hidden;
+    }
+    .cinema-bg-img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      max-width: none;
+      object-fit: cover;
+      transform-origin: center center;
+      filter: saturate(1.12) contrast(1.03);
+      animation: kenBurns 26s ease-in-out infinite alternate;
+    }
+    @keyframes kenBurns {
+      0% { transform: scale(1.05) translate(0%, 0%); }
+      50% { transform: scale(1.12) translate(-1.2%, -0.8%); }
+      100% { transform: scale(1.08) translate(1.0%, -1.0%); }
+    }
+    .cinema-vignette {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at 30% 18%, rgba(255, 248, 200, 0.25) 0%, rgba(16, 48, 42, 0.16) 68%, rgba(10, 32, 28, 0.36) 100%);
+    }
+    .firefly {
+      position: absolute;
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      background: radial-gradient(circle, #fffbe6 0%, #fde047 55%, rgba(253,224,71,0) 100%);
+      box-shadow: 0 0 14px 4px rgba(253, 224, 71, 0.75);
+      animation: fireflyFloat var(--dur, 7s) ease-in-out infinite;
+      animation-delay: var(--del, 0s);
+      opacity: 0.85;
+    }
+    @keyframes fireflyFloat {
+      0% { transform: translate(0, 0) scale(0.7); opacity: 0.25; }
+      35% { transform: translate(18px, -32px) scale(1.25); opacity: 1; }
+      70% { transform: translate(-14px, -60px) scale(0.9); opacity: 0.75; }
+      100% { transform: translate(8px, -90px) scale(0.5); opacity: 0.1; }
+    }
+    @keyframes butterflyFly {
+      0% { transform: translate(0, 0) rotate(5deg); }
+      25% { transform: translate(28px, -18px) rotate(-8deg); }
+      50% { transform: translate(56px, -4px) rotate(6deg); }
+      75% { transform: translate(24px, 14px) rotate(-6deg); }
+      100% { transform: translate(0, 0) rotate(5deg); }
+    }
+    .butterfly-anim { animation: butterflyFly 9s ease-in-out infinite; }
+
+    @keyframes bunnyFloat {
+      0%, 100% { transform: translateY(0px) rotate(-1deg); }
+      50% { transform: translateY(-7px) rotate(1.5deg); }
+    }
+    .bunny-float { animation: bunnyFloat 2.4s ease-in-out infinite; }
+
+    @keyframes popIn {
+      0% { transform: scale(0.82); opacity: 0; }
+      75% { transform: scale(1.03); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop { animation: popIn 0.34s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
+
+    @keyframes gentleShake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-7px) rotate(-1.5deg); }
+      50% { transform: translateX(7px) rotate(1.5deg); }
+      75% { transform: translateX(-4px) rotate(-1deg); }
+    }
+    .animate-shake { animation: gentleShake 0.42s ease-in-out; }
+
+    @keyframes todayPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.85), 0 12px 26px rgba(15, 48, 42, 0.24); }
+      50% { box-shadow: 0 0 0 12px rgba(251, 191, 36, 0), 0 16px 32px rgba(15, 48, 42, 0.30); }
+    }
+    .today-ring {
+      animation: todayPulse 1.8s infinite;
+    }
+
+    .storybook-tray {
+      background: rgba(255, 253, 246, 0.91);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 4px solid rgba(255, 255, 255, 0.94);
+      box-shadow: 0 11px 0 rgba(180, 132, 54, 0.30), 0 22px 44px rgba(15, 48, 42, 0.22), inset 0 2px 0 rgba(255, 255, 255, 0.95);
+    }
+
+    .toy-btn {
+      position: relative;
+      overflow: hidden;
+      cursor: pointer;
+      transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.16s ease, box-shadow 0.16s ease;
+    }
+    .toy-btn:hover:not(:disabled) {
+      transform: translateY(-3px) scale(1.02);
+      filter: brightness(1.03);
+    }
+    .toy-btn:active:not(:disabled) {
+      transform: translateY(4px) scale(0.97);
+    }
+
+    .shine-3d::after {
+      content: '';
+      position: absolute;
+      top: -20%;
+      left: -65%;
+      width: 45%;
+      height: 150%;
+      background: linear-gradient(110deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.44) 50%, rgba(255,255,255,0) 100%);
+      transform: skewX(-20deg);
+      animation: shineSweep 4.2s ease-in-out infinite;
+      pointer-events: none;
+    }
+    @keyframes shineSweep {
+      0%, 62% { left: -65%; }
+      100% { left: 135%; }
+    }
+
+    .avatar-3d {
+      border-radius: 999px;
+      object-fit: cover;
+      border: 3.5px solid #ffffff;
+      box-shadow: 0 6px 16px rgba(15, 48, 42, 0.28), 0 0 0 3px rgba(251, 191, 36, 0.65);
+    }
+
+    /* 3D Raised Pedestal Icon for Day Cards */
+    .day-icon-pedestal {
+      position: relative;
+      width: 4.9rem;
+      height: 4.9rem;
+      border-radius: 1.45rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 30% 24%, rgba(255, 255, 255, 0.96) 0%, rgba(255, 255, 255, 0.50) 48%, rgba(255, 255, 255, 0.20) 100%);
+      border: 2.5px solid rgba(255, 255, 255, 0.88);
+      box-shadow:
+        0 8px 0 rgba(15, 23, 42, 0.16),
+        0 14px 22px rgba(15, 23, 42, 0.20),
+        inset 0 3px 8px rgba(255, 255, 255, 0.95);
+      transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .day-icon-glyph {
+      font-size: 2.85rem;
+      line-height: 1;
+      filter:
+        drop-shadow(0 2px 0 rgba(255, 255, 255, 0.35))
+        drop-shadow(0 6px 5px rgba(15, 23, 42, 0.32));
+    }
+    .day-card-3d:hover .day-icon-pedestal {
+      transform: translateY(-5px) scale(1.07) rotate(-2deg);
+    }
+
+    .day-locked-future {
+      filter: saturate(0.35) brightness(0.97);
+      opacity: 0.84;
+    }
+    .day-locked-future .day-icon-pedestal {
+      background: radial-gradient(circle at 30% 24%, rgba(255,255,255,0.65) 0%, rgba(203,213,225,0.45) 100%);
+      box-shadow: 0 6px 0 rgba(71,85,105,0.18), 0 10px 15px rgba(15,23,42,0.10), inset 0 2px 5px rgba(255,255,255,0.65);
+    }
+
+    .tap-sparkle {
+      position: fixed;
+      pointer-events: none;
+      z-index: 70;
+      font-size: 20px;
+      animation: sparklePop 0.72s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes sparklePop {
+      0% { transform: translate(-50%, -50%) scale(0.4) rotate(0deg); opacity: 1; }
+      100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1.2) rotate(140deg); opacity: 0; }
+    }
+
+    /* Hide scrollbar on filter pills */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="flex flex-col min-h-screen">
+
+  <!-- PIXAR 3D CINEMATIC ORCHARD BACKDROP + FIREFLIES -->
+  <div class="garden-bg" aria-hidden="true">
+    <img src="assets/orchard-bg.jpg" alt="" class="cinema-bg-img" />
+    <div class="cinema-vignette"></div>
+    <span class="firefly" style="left:12%;top:72%;--dur:7.5s;--del:0s"></span>
+    <span class="firefly" style="left:24%;top:58%;--dur:9s;--del:1.4s"></span>
+    <span class="firefly" style="left:38%;top:78%;--dur:6.8s;--del:0.6s"></span>
+    <span class="firefly" style="left:55%;top:66%;--dur:8.2s;--del:2.1s"></span>
+    <span class="firefly" style="left:71%;top:74%;--dur:7.2s;--del:0.9s"></span>
+    <span class="firefly" style="left:86%;top:62%;--dur:8.8s;--del:1.8s"></span>
+    <span class="firefly" style="left:18%;top:35%;--dur:9.5s;--del:2.5s"></span>
+    <span class="firefly" style="left:79%;top:32%;--dur:7.9s;--del:0.3s"></span>
+    <div class="butterfly-anim absolute top-24 left-1/4 text-3xl sm:text-4xl drop-shadow-md">🦋</div>
+  </div>
+
+  <!-- STICKY TOP HEADER -->
+  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b-4 border-amber-200/80 px-3 py-2 sm:px-5 shadow-md">
+    <div class="max-w-5xl mx-auto flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <button id="btnHeaderBunny" type="button" title="Nghe Thỏ Bông chào bé"
+          class="toy-btn w-12 h-12 rounded-full p-0 shrink-0 bunny-float">
+          <img src="assets/bunny-3d.jpg" alt="Thỏ Bông" class="w-full h-full avatar-3d" />
+        </button>
+        <div class="truncate">
+          <h1 id="headerMainTitle" class="text-base sm:text-xl font-black text-rose-600 leading-tight truncate">
+            Vườn Toán Bé Su Chin
+          </h1>
+          <p id="headerSubtitle" class="text-xs font-extrabold text-amber-700 truncate">
+            Hành Trình 60 Ngày • 28/12/2026 – 25/02/2027
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <!-- Parent Preview Active Pill -->
+        <button id="btnPreviewActivePill" type="button" title="Đang bật chế độ Phụ huynh xem trước — Bấm để tắt"
+          class="toy-btn hidden items-center gap-1 px-2.5 h-10 sm:h-11 rounded-2xl bg-violet-600 border-b-4 border-violet-800 text-white font-black text-xs sm:text-sm shadow">
+          <span>👁️</span>
+          <span class="hidden sm:inline">Xem trước 60 ngày</span>
+        </button>
+
+        <!-- Trophy / Progress Summary -->
+        <button id="btnTrophyModal" type="button" title="Xem bảng huy hiệu 60 ngày"
+          class="toy-btn flex items-center gap-1.5 px-3 h-11 sm:h-12 rounded-2xl bg-pink-100 border-2 border-pink-300 border-b-4 text-pink-700 font-black text-sm sm:text-base hover:bg-pink-200">
+          <span class="text-xl sm:text-2xl">🏆</span>
+          <span id="doneDaysBadge">0/60</span>
+        </button>
+
+        <!-- Toggle Voice -->
+        <button id="btnToggleVoice" type="button" title="Bật/tắt âm thanh lời chào"
+          class="toy-btn flex items-center justify-center w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-sky-100 border-2 border-sky-300 border-b-4 text-2xl hover:bg-sky-200">
+          🔊
+        </button>
+
+        <!-- Parent Settings -->
+        <button id="btnParent" type="button" title="Góc Phụ Huynh & Mở xem trước"
+          class="toy-btn flex items-center justify-center w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-slate-100 border-2 border-slate-300 border-b-4 text-xl hover:bg-slate-200">
+          ⚙️
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN CONTENT -->
+  <main class="flex-1 w-full max-w-5xl mx-auto px-3 py-4 sm:px-5 sm:py-5 flex flex-col gap-4 sm:gap-5">
+
+    <!-- HERO SPOTLIGHT: BÀI HỌC HÔM NAY & TIẾN ĐỘ 60 NGÀY -->
+    <section class="storybook-tray rounded-[2rem] p-4 sm:p-6 flex flex-col gap-4">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <!-- Left: Bunny Mascot + Today Info -->
+        <div class="flex items-center gap-3.5 sm:gap-4 min-w-0">
+          <button id="btnHeroBunny" type="button" title="Chạm nghe Thỏ Bông chào bé"
+            class="toy-btn w-20 h-20 sm:w-24 sm:h-24 rounded-full p-0 shrink-0 bunny-float shadow-xl">
+            <img src="assets/bunny-3d.jpg" alt="Thỏ Bông" class="w-full h-full avatar-3d" />
+          </button>
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-1.5 mb-1">
+              <span id="heroTodayDateBadge" class="inline-flex items-center gap-1 px-3 py-0.5 rounded-full bg-amber-100 border border-amber-300 text-amber-800 font-black text-xs">
+                📅 Hôm nay: 28/12/2026
+              </span>
+              <span id="heroDayOrderBadge" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-rose-100 border border-rose-300 text-rose-700 font-black text-xs">
+                🔥 Ngày 1 / 60
+              </span>
+            </div>
+            <h2 id="heroLessonTitle" class="text-xl sm:text-3xl font-black text-rose-600 leading-tight drop-shadow-sm">
+              Ngày 1: Thỏ Bông Phiêu Lưu Vườn Táo
+            </h2>
+            <p id="heroLessonSubtitle" class="text-xs sm:text-sm font-bold text-amber-950/80 mt-1 leading-snug">
+              10 Chặng vui học &amp; Buổi học 35 phút: Đếm 1–20, Thu âm, Cá Sấu So Sánh, Tách – Gộp &amp; Nhảy Tia Số
+            </p>
+            <div id="heroLessonProgressRow" class="mt-2 flex flex-wrap items-center gap-2">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Giant Primary CTA -->
+        <div class="flex flex-col sm:flex-row md:flex-col items-stretch sm:items-center md:items-end gap-2 shrink-0">
+          <a id="heroStartLink" href="ngay-01.html"
+            class="toy-btn shine-3d px-6 py-4 rounded-3xl bg-gradient-to-b from-emerald-400 to-emerald-600 border-b-8 border-emerald-800 text-white font-black text-lg sm:text-xl shadow-xl flex items-center justify-center gap-2.5 whitespace-nowrap text-center">
+            <span id="heroStartIcon" class="text-2xl">🚀</span>
+            <span id="heroStartLabel">Vào học Ngày 1 ngay!</span>
+          </a>
+          <button id="btnQuickParentPreview" type="button"
+            class="toy-btn px-3.5 py-1.5 rounded-2xl bg-amber-100/90 hover:bg-amber-200 border-2 border-amber-300 text-amber-900 font-extrabold text-xs flex items-center justify-center gap-1.5">
+            <span>👁️</span>
+            <span id="quickParentPreviewText">Phụ huynh mở xem trước 60 ngày</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 60-DAY JOURNEY PROGRESS BAR & STATS -->
+      <div class="rounded-2xl bg-gradient-to-r from-amber-50/95 via-white/95 to-emerald-50/95 border-2 border-amber-200/90 p-3 sm:p-3.5 flex flex-col gap-2">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm font-black">
+          <div class="flex items-center gap-2 text-emerald-900">
+            <span>🗺️ Hành trình 60 ngày của <span id="journeyChildName">Su Chin</span></span>
+            <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs" id="unlockedDaysCountLabel">Đã mở 1/60 ngày</span>
+          </div>
+          <div class="flex items-center gap-3 text-xs font-extrabold">
+            <span class="text-rose-600" id="readyFilesCountLabel">📚 1 bài sẵn sàng</span>
+            <span class="text-amber-700" id="day1StickersCountLabel">🏆 0/10 Sticker Ngày 1</span>
+          </div>
+        </div>
+        <div class="w-full h-3.5 rounded-full bg-amber-200/60 overflow-hidden p-0.5 border border-amber-300/60">
+          <div id="journeyProgressFill" class="h-full rounded-full bg-gradient-to-r from-emerald-400 via-teal-400 to-amber-400 transition-all duration-500" style="width: 2%"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW SWITCHER (BẢN ĐỒ 60 NGÀY vs LỊCH THÁNG) & CHAPTER FILTERS -->
+    <section class="flex flex-col gap-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <!-- View Mode Buttons -->
+        <div class="inline-flex rounded-2xl bg-white/90 backdrop-blur p-1 border-2 border-amber-200 shadow-sm">
+          <button id="tabViewMap" type="button"
+            class="toy-btn px-3.5 py-2 rounded-xl font-black text-xs sm:text-sm flex items-center gap-1.5 bg-rose-500 text-white shadow">
+            <span>🗺️</span><span>Bản đồ 60 Ngày</span>
+          </button>
+          <button id="tabViewCalendar" type="button"
+            class="toy-btn px-3.5 py-2 rounded-xl font-black text-xs sm:text-sm flex items-center gap-1.5 text-slate-700 hover:bg-amber-50">
+            <span>📅</span><span>Lịch Tháng (12/2026 – 02/2027)</span>
+          </button>
+        </div>
+
+        <!-- Legend -->
+        <div class="flex flex-wrap items-center gap-2 text-[11px] sm:text-xs font-extrabold bg-white/85 backdrop-blur px-3 py-1.5 rounded-2xl border border-white/90 shadow-sm text-slate-700">
+          <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>Sẵn sàng học</span>
+          <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>Hôm nay</span>
+          <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span>Chờ thêm bài</span>
+          <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>Chưa tới ngày</span>
+        </div>
+      </div>
+
+      <!-- 6 Chapters Filter Bar (Shown in Map View) -->
+      <div id="chapterFiltersBar" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+        <!-- Rendered by JS -->
+      </div>
+    </section>
+
+    <!-- VIEW A: 60-DAY 3D STORYBOOK CARDS MAP -->
+    <section id="sectionMapView" class="flex flex-col gap-6 pb-6">
+      <!-- Grouped by 6 Chapters, rendered dynamically -->
+    </section>
+
+    <!-- VIEW B: MONTHLY CALENDAR GRID (DEC 2026, JAN 2027, FEB 2027) -->
+    <section id="sectionCalendarView" class="hidden flex-col gap-5 pb-6">
+      <!-- Rendered dynamically -->
+    </section>
+
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="w-full py-4 px-4 text-center text-xs font-extrabold text-emerald-950/75 bg-white/55 backdrop-blur-sm border-t border-white/70">
+    🌱 Vườn Toán 3D Của Bé <span id="footerChildName">Su Chin</span> • Lộ trình 60 ngày từ 28/12/2026 đến 25/02/2027
+  </footer>
+
+  <!-- MODAL 1: DAY DETAIL / UPCOMING / WAITING FOR FILE -->
+  <div id="modalDayInfo" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div class="bg-[#fffef4] rounded-[2rem] max-w-md w-full p-6 text-center shadow-2xl border-8 border-amber-300 animate-pop">
+      <div id="modalDayIcon" class="text-6xl mb-2 bunny-float">🍎</div>
+      <div id="modalDayBadge" class="inline-block px-3.5 py-1 rounded-full bg-amber-100 text-amber-800 font-black text-xs mb-2">
+        NGÀY 2 • THỨ BA, 29/12/2026
+      </div>
+      <h3 id="modalDayTitle" class="text-2xl font-black text-rose-600 mb-1.5">Bài học Ngày 2</h3>
+      <p id="modalDayDesc" class="text-sm font-bold text-slate-600 mb-4 leading-relaxed"></p>
+
+      <div id="modalDayActions" class="flex flex-col gap-2.5">
+        <!-- Populated by JS -->
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: TROPHY & 6 CHAPTERS MILESTONES -->
+  <div id="modalTrophy" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div class="bg-[#fffef4] rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl border-4 border-pink-300 animate-pop max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-xl sm:text-2xl font-black text-pink-600">🏆 Huy Hiệu 60 Ngày Của <span id="trophyChildName">Su Chin</span></h2>
+        <button id="btnCloseTrophy" type="button" class="toy-btn w-10 h-10 rounded-full bg-slate-100 text-xl font-black text-slate-600">✕</button>
+      </div>
+      <div id="trophySummaryStats" class="grid grid-cols-3 gap-2.5 mb-4"></div>
+      <div id="trophyChaptersGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 mb-3"></div>
+      <p class="text-center text-xs sm:text-sm font-bold text-slate-500">
+        Mỗi ngày một bài học vui — sưu tầm trọn bộ 6 Huy Hiệu Chặng cùng Thỏ Bông nhé!
+      </p>
+    </div>
+  </div>
+
+  <!-- MODAL 3: PARENT SETTINGS (GÓC PHỤ HUYNH) -->
+  <div id="modalParent" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div class="bg-[#fffef4] rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl border-4 border-slate-300 animate-pop max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-xl font-black text-slate-800">⚙️ Góc Phụ Huynh</h2>
+        <button id="btnCloseParent" type="button" class="toy-btn w-10 h-10 rounded-full bg-slate-100 text-xl font-black text-slate-600">✕</button>
+      </div>
+
+      <div class="space-y-3.5">
+        <!-- 1. Parent Preview All 60 Days -->
+        <div class="flex items-center justify-between p-3.5 rounded-2xl bg-violet-50 border-2 border-violet-200">
+          <div>
+            <div class="font-black text-violet-950 text-sm sm:text-base">👁️ Mở xem trước cả 60 ngày</div>
+            <div class="text-xs font-semibold text-violet-700/85 mt-0.5">
+              Bỏ khóa ngày thực tế để bố/thầy kiểm tra trước mọi bài học
+            </div>
+          </div>
+          <label class="relative inline-flex items-center cursor-pointer shrink-0 ml-2">
+            <input type="checkbox" id="chkParentPreviewAll" class="sr-only peer" />
+            <div class="w-12 h-7 bg-slate-300 rounded-full peer peer-checked:bg-violet-600 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:after:translate-x-5"></div>
+          </label>
+        </div>
+
+        <!-- 2. Child Name Sync -->
+        <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200">
+          <label for="inpChildName" class="block font-extrabold text-slate-800 text-sm mb-1.5">
+            👧 Tên thân mật của bé (đồng bộ với tất cả bài học)
+          </label>
+          <div class="flex items-center gap-2">
+            <input id="inpChildName" type="text" maxlength="24" placeholder="Su Chin"
+              class="flex-1 px-3 py-2 rounded-xl border-2 border-amber-300 bg-white font-black text-slate-800 text-sm focus:outline-none focus:border-rose-400 select-text" />
+            <button id="btnSaveChildName" type="button"
+              class="toy-btn px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 border-b-4 border-emerald-700 text-white font-black text-sm">
+              Lưu
+            </button>
+          </div>
+        </div>
+
+        <!-- 3. Simulate Date for Testing Auto-Unlock -->
+        <div class="p-3.5 rounded-2xl bg-sky-50 border border-sky-200">
+          <label for="selSimDate" class="block font-extrabold text-slate-800 text-sm mb-1">
+            🗓️ Kiểm thử tự động mở khóa theo ngày
+          </label>
+          <p class="text-[11px] font-semibold text-slate-500 mb-2">
+            Mặc định tự mở theo ngày thật của thiết bị (Ngày 1 = 28/12/2026). Có thể chọn thử một ngày để xem giao diện:
+          </p>
+          <select id="selSimDate"
+            class="w-full px-3 py-2 rounded-xl border-2 border-sky-300 bg-white font-extrabold text-slate-800 text-xs sm:text-sm focus:outline-none">
+            <option value="real">📍 Theo ngày thực tế trên máy</option>
+            <option value="1">Thử Ngày 1 (Thứ Hai, 28/12/2026)</option>
+            <option value="2">Thử Ngày 2 (Thứ Ba, 29/12/2026)</option>
+            <option value="5">Thử Ngày 5 (Thứ Sáu, 01/01/2027)</option>
+            <option value="15">Thử Ngày 15 (Thứ Hai, 11/01/2027)</option>
+            <option value="30">Thử Ngày 30 (Thứ Ba, 26/01/2027)</option>
+            <option value="60">Thử Ngày 60 (Thứ Năm, 25/02/2027)</option>
+          </select>
+        </div>
+
+        <!-- 4. How to add Day 2..60 tip -->
+        <div class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-950 space-y-1">
+          <div class="font-black text-sm text-emerald-800">📘 Cách thêm bài Ngày 2 → Ngày 60:</div>
+          <p>1. Đặt file bài mới tên <code class="px-1.5 py-0.5 rounded bg-white border border-emerald-200 font-mono">ngay-02.html</code>, <code class="px-1.5 py-0.5 rounded bg-white border border-emerald-200 font-mono">ngay-03.html</code>... vào cùng thư mục.</p>
+          <p>2. Nháy đúp <code class="px-1.5 py-0.5 rounded bg-white border border-emerald-200 font-mono">dua-len-github.bat</code> (hoặc tải file lên kho GitHub) — trang chủ sẽ tự động mở nút Vào học!</p>
+        </div>
+
+        <!-- 5. Reset Progress -->
+        <div class="pt-2 border-t border-slate-200 flex items-center justify-between">
+          <span class="text-xs font-bold text-slate-500">Đặt lại đánh dấu hoàn thành các ngày</span>
+          <button id="btnResetPortalProgress" type="button"
+            class="toy-btn px-3.5 py-2 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 font-extrabold text-xs border border-rose-300">
+            Đặt lại tiến độ
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FLOATING FEEDBACK TOAST -->
+  <div id="feedbackToast" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 translate-y-4 transition-all duration-300 max-w-[94vw]">
+    <div id="feedbackToastInner" class="px-5 py-2.5 rounded-full font-black text-sm sm:text-lg shadow-xl border-4 flex items-center gap-2"></div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const CONFIG = window.CAUHINH_60_NGAY || {
+        ngayBatDau: '2026-12-28',
+        tongSoNgay: 60,
+        tenBeMacDinh: 'Su Chin',
+        cacChangLon: [],
+        iconsMacDinh: ['🍎', '🍓', '🐰', '🐊', '🐻', '🐿️', '🦋', '🐼', '🦊', '🌟'],
+        baiHocTheoNgay: {
+          1: {
+            title: 'Thỏ Bông Phiêu Lưu Vườn Táo',
+            shortTitle: 'Phiêu Lưu Vườn Táo',
+            subtitle: '10 Chặng vui học cùng Thỏ Bông',
+            icon: '🍎',
+            file: 'ngay-01.html',
+            ready: true,
+            totalStages: 10,
+            storageKey: 'vuon_toan_su_chin_v1'
+          }
+        }
+      };
+
+      const PORTAL_STORAGE_KEY = 'vuon_toan_su_chin_60days_v1';
+      const DAY1_STORAGE_KEY = 'vuon_toan_su_chin_v1';
+      const WEEKDAYS_SHORT = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+      const WEEKDAYS_LONG = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+
+      // Parse start date YYYY-MM-DD safely
+      const startParts = (CONFIG.ngayBatDau || '2026-12-28').split('-').map(Number);
+      const START_YEAR = startParts[0] || 2026;
+      const START_MONTH_IDX = (startParts[1] || 12) - 1; // 0-indexed (11 = December)
+      const START_DAY = startParts[2] || 28;
+      const TOTAL_DAYS = CONFIG.tongSoNgay || 60;
+
+      // State
+      const state = {
+        childName: CONFIG.tenBeMacDinh || 'Su Chin',
+        voiceOn: true,
+        parentPreviewAll: false,
+        completedDays: [], // array of day numbers 1..60 manually or automatically completed
+        activeView: 'map', // 'map' | 'calendar'
+        chapterFilter: 0,  // 0 = all, 1..6 = chapter id
+        simulatedDayNum: null, // null = real device date
+        detectedFiles: new Set() // day numbers detected via HEAD probe or config.ready
+      };
+
+      // Pre-populate detectedFiles from config.ready
+      Object.keys(CONFIG.baiHocTheoNgay || {}).forEach(k => {
+        const d = Number(k);
+        if (CONFIG.baiHocTheoNgay[k] && CONFIG.baiHocTheoNgay[k].ready) {
+          state.detectedFiles.add(d);
+        }
+      });
+
+      // Audio Engine
+      let audioCtx = null;
+      let currentAudio = null;
+      let toastTimer = null;
+
+      function getAudioContext() {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+        return audioCtx;
+      }
+
+      function playPopSfx() {
+        if (!state.voiceOn) return;
+        const ctx = getAudioContext();
+        if (!ctx) return;
+        const t = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(430, t);
+        osc.frequency.exponentialRampToValueAtTime(810, t + 0.075);
+        g.gain.setValueAtTime(0.11, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.085);
+        osc.connect(g);
+        g.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.095);
+      }
+
+      function playGentleLockSfx() {
+        if (!state.voiceOn) return;
+        const ctx = getAudioContext();
+        if (!ctx) return;
+        const t = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(310, t);
+        osc.frequency.exponentialRampToValueAtTime(215, t + 0.22);
+        g.gain.setValueAtTime(0.13, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+        osc.connect(g);
+        g.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.25);
+      }
+
+      function playMagicChime() {
+        if (!state.voiceOn) return;
+        const ctx = getAudioContext();
+        if (!ctx) return;
+        const t = ctx.currentTime;
+        [587.33, 783.99, 1046.5, 1318.5].forEach((f, i) => {
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(f, t + i * 0.055);
+          g.gain.setValueAtTime(0.001, t + i * 0.055);
+          g.gain.exponentialRampToValueAtTime(0.13, t + i * 0.055 + 0.02);
+          g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.055 + 0.22);
+          osc.connect(g);
+          g.connect(ctx.destination);
+          osc.start(t + i * 0.055);
+          osc.stop(t + i * 0.055 + 0.24);
+        });
+      }
+
+      function playClip(src) {
+        if (!state.voiceOn) return;
+        try {
+          if (currentAudio) {
+            currentAudio.pause();
+            currentAudio.currentTime = 0;
+          }
+          const a = new Audio(src);
+          a.volume = 1.0;
+          currentAudio = a;
+          const p = a.play();
+          if (p && typeof p.catch === 'function') p.catch(() => {});
+        } catch (e) {}
+      }
+
+      function spawnSparkles(x, y) {
+        const icons = ['✨', '⭐', '🌟', '💛', '💫'];
+        for (let i = 0; i < 7; i++) {
+          const el = document.createElement('span');
+          el.className = 'tap-sparkle';
+          el.textContent = icons[i % icons.length];
+          const ang = (Math.PI * 2 * i) / 7 + (Math.random() * 0.4);
+          const dist = 34 + Math.random() * 42;
+          el.style.left = `${x}px`;
+          el.style.top = `${y}px`;
+          el.style.setProperty('--dx', `${Math.round(Math.cos(ang) * dist)}px`);
+          el.style.setProperty('--dy', `${Math.round(Math.sin(ang) * dist - 14)}px`);
+          document.body.appendChild(el);
+          setTimeout(() => el.remove(), 750);
+        }
+      }
+
+      document.addEventListener('pointerdown', (e) => {
+        const interactive = e.target && e.target.closest('button, a');
+        if (interactive && !interactive.disabled) {
+          spawnSparkles(e.clientX, e.clientY);
+          playPopSfx();
+        }
+      });
+
+      // =========================================================
+      // CALENDAR & DATE CALCULATIONS (IMMUNE TO TIMEZONE/DST)
+      // =========================================================
+      function pad2(n) { return String(n).padStart(2, '0'); }
+
+      function getDateForDayNumber(dayNum) {
+        // dayNum is 1-indexed: Day 1 = 28/12/2026
+        return new Date(START_YEAR, START_MONTH_IDX, START_DAY + (dayNum - 1));
+      }
+
+      function formatDDMM(dateObj) {
+        return `${pad2(dateObj.getDate())}/${pad2(dateObj.getMonth() + 1)}`;
+      }
+
+      function formatDDMMYYYY(dateObj) {
+        return `${pad2(dateObj.getDate())}/${pad2(dateObj.getMonth() + 1)}/${dateObj.getFullYear()}`;
+      }
+
+      function formatFullVNDate(dateObj) {
+        return `${WEEKDAYS_LONG[dateObj.getDay()]}, ${formatDDMMYYYY(dateObj)}`;
+      }
+
+      function formatShortVNDate(dateObj) {
+        return `${WEEKDAYS_SHORT[dateObj.getDay()]} • ${formatDDMMYYYY(dateObj)}`;
+      }
+
+      function getRealTodayDayNumber() {
+        // Optional URL query override ?ngay_thu=N for quick inspection
+        try {
+          const params = new URLSearchParams(window.location.search);
+          if (params.has('ngay_thu')) {
+            const q = parseInt(params.get('ngay_thu'), 10);
+            if (!Number.isNaN(q) && q >= 0 && q <= 120) return q;
+          }
+        } catch (e) {}
+
+        const now = new Date();
+        const todayUTC = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+        const startUTC = Date.UTC(START_YEAR, START_MONTH_IDX, START_DAY);
+        const diffDays = Math.round((todayUTC - startUTC) / 86400000);
+        return diffDays + 1; // 28/12/2026 -> 1; 29/12/2026 -> 2; ... 25/02/2027 -> 60
+      }
+
+      function getEffectiveTodayDayNumber() {
+        if (typeof state.simulatedDayNum === 'number') return state.simulatedDayNum;
+        return getRealTodayDayNumber();
+      }
+
+      function getChapterForDay(dayNum) {
+        const list = CONFIG.cacChangLon || [];
+        for (let i = 0; i < list.length; i++) {
+          if (dayNum >= list[i].tuNgay && dayNum <= list[i].denNgay) return list[i];
+        }
+        return {
+          id: Math.ceil(dayNum / 10),
+          tuNgay: Math.floor((dayNum - 1) / 10) * 10 + 1,
+          denNgay: Math.min(TOTAL_DAYS, Math.ceil(dayNum / 10) * 10),
+          ten: `Chặng ${Math.ceil(dayNum / 10)}`,
+          moTa: 'Vui học Toán mỗi ngày cùng Thỏ Bông',
+          icon: '🌟',
+          gradient: 'from-sky-400 to-blue-500',
+          border: 'border-sky-600',
+          badgeBg: 'bg-sky-100 text-sky-800 border-sky-300'
+        };
+      }
+
+      function getDayInfo(dayNum) {
+        const custom = (CONFIG.baiHocTheoNgay && CONFIG.baiHocTheoNgay[dayNum]) || {};
+        const dateObj = getDateForDayNumber(dayNum);
+        const chapter = getChapterForDay(dayNum);
+        const icons = CONFIG.iconsMacDinh || ['🍎'];
+        const defaultIcon = icons[(dayNum - 1) % icons.length];
+        const file = custom.file || `ngay-${pad2(dayNum)}.html`;
+        const hasFile = Boolean(custom.ready) || state.detectedFiles.has(dayNum);
+
+        return {
+          dayNum,
+          dateObj,
+          chapter,
+          file,
+          hasFile,
+          icon: custom.icon || defaultIcon,
+          title: custom.title || `Bài học Ngày ${dayNum}`,
+          shortTitle: custom.shortTitle || custom.title || `Khám phá Ngày ${dayNum}`,
+          subtitle: custom.subtitle || chapter.moTa,
+          totalStages: custom.totalStages || 10,
+          storageKey: custom.storageKey || `vuon_toan_su_chin_ngay_${pad2(dayNum)}`
+        };
+      }
+
+      // =========================================================
+      // PERSISTENCE & LIVE PROGRESS SYNC WITH NGAY-01.HTML
+      // =========================================================
+      function getDayLiveProgress(dayNum) {
+        const info = getDayInfo(dayNum);
+        let doneStages = 0;
+        let totalStages = info.totalStages || 10;
+        let isCompleted = state.completedDays.includes(dayNum);
+
+        try {
+          const rawKey = dayNum === 1 ? DAY1_STORAGE_KEY : info.storageKey;
+          const raw = localStorage.getItem(rawKey);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed.completedStages)) {
+              doneStages = parsed.completedStages.length;
+              if (doneStages >= totalStages) isCompleted = true;
+            }
+            if (parsed.dayCompleted === true) isCompleted = true;
+          }
+        } catch (e) {}
+
+        return { doneStages, totalStages, isCompleted };
+      }
+
+      function loadPortalState() {
+        let day1Name = null;
+        try {
+          const raw1 = localStorage.getItem(DAY1_STORAGE_KEY);
+          if (raw1) {
+            const p1 = JSON.parse(raw1);
+            if (typeof p1.childName === 'string' && p1.childName.trim()) {
+              day1Name = p1.childName.trim();
+            }
+            if (Array.isArray(p1.completedStages) && p1.completedStages.length >= 10) {
+              if (!state.completedDays.includes(1)) state.completedDays.push(1);
+            }
+          }
+        } catch (e) {}
+
+        try {
+          const raw = localStorage.getItem(PORTAL_STORAGE_KEY);
+          if (raw) {
+            const p = JSON.parse(raw);
+            if (typeof p.childName === 'string' && p.childName.trim()) state.childName = p.childName.trim();
+            if (typeof p.voiceOn === 'boolean') state.voiceOn = p.voiceOn;
+            if (typeof p.parentPreviewAll === 'boolean') state.parentPreviewAll = p.parentPreviewAll;
+            if (Array.isArray(p.completedDays)) {
+              p.completedDays.forEach(d => {
+                if (typeof d === 'number' && d >= 1 && d <= TOTAL_DAYS && !state.completedDays.includes(d)) {
+                  state.completedDays.push(d);
+                }
+              });
+            }
+          }
+        } catch (e) {}
+
+        if (day1Name && (!localStorage.getItem(PORTAL_STORAGE_KEY))) {
+          state.childName = day1Name;
+        }
+      }
+
+      function savePortalState() {
+        try {
+          localStorage.setItem(PORTAL_STORAGE_KEY, JSON.stringify({
+            childName: state.childName,
+            voiceOn: state.voiceOn,
+            parentPreviewAll: state.parentPreviewAll,
+            completedDays: state.completedDays
+          }));
+        } catch (e) {}
+
+        // Keep childName synced into ngay-01.html storage as well
+        try {
+          const raw1 = localStorage.getItem(DAY1_STORAGE_KEY);
+          const p1 = raw1 ? JSON.parse(raw1) : {};
+          p1.childName = state.childName;
+          localStorage.setItem(DAY1_STORAGE_KEY, JSON.stringify(p1));
+        } catch (e) {}
+      }
+
+      function toggleDayCompletedManual(dayNum) {
+        const idx = state.completedDays.indexOf(dayNum);
+        if (idx >= 0) {
+          state.completedDays.splice(idx, 1);
+          showToast('🔄', `Đã bỏ đánh dấu hoàn thành Ngày ${dayNum}`, false);
+        } else {
+          state.completedDays.push(dayNum);
+          playMagicChime();
+          if (typeof confetti === 'function') {
+            confetti({ particleCount: 60, spread: 70, origin: { y: 0.65 } });
+          }
+          showToast('🌟', `Hoan hô ${state.childName}! Đã hoàn thành Ngày ${dayNum}!`, true);
+        }
+        savePortalState();
+        renderAll();
+      }
+
+      // =========================================================
+      // AUTO-DETECT NEWLY UPLOADED ngay-02.html .. ngay-60.html ON HTTP(S)
+      // =========================================================
+      async function autoDetectUploadedLessonFiles() {
+        if (!/^https?:$/i.test(window.location.protocol)) return;
+
+        // Load cached hits in this tab session first
+        try {
+          const cached = sessionStorage.getItem('vuon_toan_detected_files_v1');
+          if (cached) {
+            JSON.parse(cached).forEach(d => state.detectedFiles.add(Number(d)));
+            renderAll();
+          }
+        } catch (e) {}
+
+        const todayNum = Math.max(1, Math.min(TOTAL_DAYS, getEffectiveTodayDayNumber()));
+        const maxToProbe = state.parentPreviewAll ? TOTAL_DAYS : Math.min(TOTAL_DAYS, todayNum + 2);
+        const candidates = [];
+        for (let d = 1; d <= maxToProbe; d++) {
+          if (!state.detectedFiles.has(d)) candidates.push(d);
+        }
+        if (!candidates.length) return;
+
+        let changed = false;
+        const batchSize = 6;
+        for (let i = 0; i < candidates.length; i += batchSize) {
+          const slice = candidates.slice(i, i + batchSize);
+          await Promise.all(slice.map(async (d) => {
+            const info = getDayInfo(d);
+            try {
+              const res = await fetch(info.file, { method: 'HEAD', cache: 'no-cache' });
+              if (res.ok) {
+                state.detectedFiles.add(d);
+                changed = true;
+              }
+            } catch (e) {}
+          }));
+        }
+
+        if (changed) {
+          try {
+            sessionStorage.setItem('vuon_toan_detected_files_v1', JSON.stringify(Array.from(state.detectedFiles)));
+          } catch (e) {}
+          renderAll();
+        }
+      }
+
+      // =========================================================
+      // TOAST HELPER
+      // =========================================================
+      function showToast(emoji, text, isSuccess) {
+        const toast = document.getElementById('feedbackToast');
+        const inner = document.getElementById('feedbackToastInner');
+        if (!toast || !inner) return;
+        clearTimeout(toastTimer);
+        inner.className = isSuccess
+          ? 'px-4 sm:px-5 py-2.5 rounded-full font-black text-xs sm:text-base shadow-xl border-4 flex items-center gap-2 bg-emerald-500 text-white border-emerald-200'
+          : 'px-4 sm:px-5 py-2.5 rounded-full font-black text-xs sm:text-base shadow-xl border-4 flex items-center gap-2 bg-amber-300 text-amber-950 border-white';
+        inner.innerHTML = `<span class="text-xl sm:text-2xl shrink-0">${emoji}</span><span>${text}</span>`;
+        toast.classList.remove('opacity-0', 'translate-y-4');
+        toast.classList.add('opacity-100', 'translate-y-0');
+        toastTimer = setTimeout(() => {
+          toast.classList.remove('opacity-100', 'translate-y-0');
+          toast.classList.add('opacity-0', 'translate-y-4');
+        }, 2800);
+      }
+
+      // =========================================================
+      // RENDER UI
+      // =========================================================
+      function getTotalCompletedCount() {
+        let count = 0;
+        for (let d = 1; d <= TOTAL_DAYS; d++) {
+          if (getDayLiveProgress(d).isCompleted) count++;
+        }
+        return count;
+      }
+
+      function renderHeaderAndHero() {
+        const cname = state.childName || 'Su Chin';
+        document.title = `Hành Trình 60 Ngày — Vườn Toán Của Bé ${cname}`;
+        document.getElementById('headerMainTitle').textContent = `Vườn Toán Bé ${cname}`;
+        document.getElementById('journeyChildName').textContent = cname;
+        document.getElementById('footerChildName').textContent = cname;
+        document.getElementById('trophyChildName').textContent = cname;
+
+        const inpName = document.getElementById('inpChildName');
+        if (inpName && document.activeElement !== inpName) inpName.value = cname;
+
+        // Voice button & Preview toggles
+        document.getElementById('btnToggleVoice').textContent = state.voiceOn ? '🔊' : '🔇';
+        document.getElementById('chkParentPreviewAll').checked = state.parentPreviewAll;
+
+        const previewPill = document.getElementById('btnPreviewActivePill');
+        const quickPreviewTxt = document.getElementById('quickParentPreviewText');
+        if (state.parentPreviewAll) {
+          previewPill.classList.remove('hidden');
+          previewPill.classList.add('flex');
+          quickPreviewTxt.textContent = 'Đang mở xem trước 60 ngày (Bấm để khóa lại theo lịch)';
+        } else {
+          previewPill.classList.add('hidden');
+          previewPill.classList.remove('flex');
+          quickPreviewTxt.textContent = 'Phụ huynh mở xem trước 60 ngày';
+        }
+
+        const totalCompleted = getTotalCompletedCount();
+        document.getElementById('doneDaysBadge').textContent = `${totalCompleted}/${TOTAL_DAYS}`;
+
+        const todayNum = getEffectiveTodayDayNumber();
+        const clampedToday = Math.max(1, Math.min(TOTAL_DAYS, todayNum));
+        const unlockedBySchedule = Math.max(0, Math.min(TOTAL_DAYS, todayNum));
+
+        // Today banner date text
+        const displayDateObj = typeof state.simulatedDayNum === 'number'
+          ? getDateForDayNumber(state.simulatedDayNum)
+          : new Date();
+        const simPrefix = typeof state.simulatedDayNum === 'number' ? '🧪 Đang thử lịch: ' : '📅 Hôm nay: ';
+        document.getElementById('heroTodayDateBadge').textContent = `${simPrefix}${formatFullVNDate(displayDateObj)}`;
+
+        const heroOrderBadge = document.getElementById('heroDayOrderBadge');
+        if (todayNum < 1) {
+          heroOrderBadge.textContent = `⏳ Sắp khai giảng (28/12/2026)`;
+        } else if (todayNum > TOTAL_DAYS) {
+          heroOrderBadge.textContent = `👑 Đã mở trọn bộ 60/60 ngày`;
+        } else {
+          heroOrderBadge.textContent = `🔥 Ngày thứ ${todayNum} / ${TOTAL_DAYS}`;
+        }
+
+        // Spotlight Day (today's lesson, or Day 1 if before start, or latest ready lesson if today has no file yet)
+        const spotlightDay = getDayInfo(clampedToday);
+        const prog = getDayLiveProgress(clampedToday);
+
+        document.getElementById('heroLessonTitle').textContent =
+          `Ngày ${spotlightDay.dayNum} (${formatDDMM(spotlightDay.dateObj)}): ${spotlightDay.title}`;
+        document.getElementById('heroLessonSubtitle').textContent = spotlightDay.subtitle;
+
+        const progRow = document.getElementById('heroLessonProgressRow');
+        progRow.innerHTML = '';
+
+        if (spotlightDay.dayNum === 1 || prog.doneStages > 0 || prog.isCompleted) {
+          const pill = document.createElement('span');
+          pill.className = prog.isCompleted
+            ? 'inline-flex items-center gap-1 px-3 py-1 rounded-full bg-emerald-100 border border-emerald-300 text-emerald-800 font-black text-xs'
+            : 'inline-flex items-center gap-1 px-3 py-1 rounded-full bg-sky-100 border border-sky-300 text-sky-800 font-black text-xs';
+          pill.textContent = prog.isCompleted
+            ? `✅ ${cname} đã hoàn thành xuất sắc (${prog.doneStages}/${prog.totalStages} chặng ⭐)`
+            : `🎯 Tiến độ bài hôm nay: ${prog.doneStages}/${prog.totalStages} chặng`;
+          progRow.appendChild(pill);
+        }
+
+        const chapPill = document.createElement('span');
+        chapPill.className = `inline-flex items-center gap-1 px-3 py-1 rounded-full border font-black text-xs ${spotlightDay.chapter.badgeBg}`;
+        chapPill.textContent = `${spotlightDay.chapter.icon} ${spotlightDay.chapter.ten}`;
+        progRow.appendChild(chapPill);
+
+        const startLink = document.getElementById('heroStartLink');
+        const startLabel = document.getElementById('heroStartLabel');
+        const startIcon = document.getElementById('heroStartIcon');
+
+        if (spotlightDay.hasFile && (todayNum >= 1 || state.parentPreviewAll)) {
+          startLink.href = spotlightDay.file;
+          startLink.onclick = null;
+          startIcon.textContent = prog.isCompleted ? '🌟' : '🚀';
+          startLabel.textContent = prog.isCompleted
+            ? `Ôn lại Ngày ${spotlightDay.dayNum} ngay!`
+            : `Vào học Ngày ${spotlightDay.dayNum} ngay!`;
+          startLink.className = 'toy-btn shine-3d px-6 py-4 rounded-3xl bg-gradient-to-b from-emerald-400 to-emerald-600 border-b-8 border-emerald-800 text-white font-black text-lg sm:text-xl shadow-xl flex items-center justify-center gap-2.5 whitespace-nowrap text-center';
+        } else {
+          startLink.href = '#';
+          startLink.onclick = (ev) => {
+            ev.preventDefault();
+            openDayModal(spotlightDay.dayNum);
+          };
+          startIcon.textContent = '🎨';
+          startLabel.textContent = `Xem thông tin Ngày ${spotlightDay.dayNum}`;
+          startLink.className = 'toy-btn px-6 py-4 rounded-3xl bg-gradient-to-b from-sky-400 to-blue-600 border-b-8 border-blue-800 text-white font-black text-lg sm:text-xl shadow-xl flex items-center justify-center gap-2.5 whitespace-nowrap text-center';
+        }
+
+        // Progress bar metrics
+        const day1Prog = getDayLiveProgress(1);
+        document.getElementById('unlockedDaysCountLabel').textContent = state.parentPreviewAll
+          ? `👁️ Đang mở xem trước 60/${TOTAL_DAYS} ngày`
+          : `Đã mở ${unlockedBySchedule}/${TOTAL_DAYS} ngày`;
+        document.getElementById('readyFilesCountLabel').textContent = `📚 ${state.detectedFiles.size} bài sẵn sàng`;
+        document.getElementById('day1StickersCountLabel').textContent = `🏆 ${day1Prog.doneStages}/10 Sticker Ngày 1`;
+
+        const pct = Math.max(2, Math.min(100, Math.round((Math.max(unlockedBySchedule, totalCompleted) / TOTAL_DAYS) * 100)));
+        document.getElementById('journeyProgressFill').style.width = `${pct}%`;
+      }
+
+      function renderChapterFilters() {
+        const bar = document.getElementById('chapterFiltersBar');
+        bar.innerHTML = '';
+
+        const items = [
+          { id: 0, label: '🌟 Tất cả 60 ngày' },
+          ...(CONFIG.cacChangLon || []).map(c => ({
+            id: c.id,
+            label: `${c.icon} Ngày ${c.tuNgay}–${c.denNgay}`
+          }))
+        ];
+
+        items.forEach(it => {
+          const active = state.chapterFilter === it.id;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `toy-btn px-3.5 py-2 rounded-2xl font-black text-xs sm:text-sm whitespace-nowrap border-2 transition-all ${
+            active
+              ? 'bg-amber-400 border-amber-600 text-amber-950 shadow-md'
+              : 'bg-white/85 border-white text-slate-700 hover:bg-amber-50'
+          }`;
+          btn.textContent = it.label;
+          btn.addEventListener('click', () => {
+            state.chapterFilter = it.id;
+            renderChapterFilters();
+            renderMapSection();
+          });
+          bar.appendChild(btn);
+        });
+      }
+
+      function handleDayCardClick(dayNum, cardEl) {
+        getAudioContext();
+        const todayNum = getEffectiveTodayDayNumber();
+        const info = getDayInfo(dayNum);
+        const unlockedByDate = dayNum <= todayNum;
+        const effectiveUnlocked = state.parentPreviewAll || unlockedByDate;
+
+        if (!effectiveUnlocked) {
+          playGentleLockSfx();
+          playClip('assets/encourage.mp3');
+          if (cardEl) {
+            cardEl.classList.remove('animate-shake');
+            void cardEl.offsetWidth;
+            cardEl.classList.add('animate-shake');
+          }
+          const daysLeft = dayNum - Math.max(0, todayNum);
+          const waitText = daysLeft === 1 ? 'ngày mai' : `còn ${daysLeft} ngày nữa`;
+          showToast('🔒', `Ngày ${dayNum} sẽ tự mở vào ${formatFullVNDate(info.dateObj)} (${waitText})!`, false);
+          return;
+        }
+
+        if (info.hasFile) {
+          playMagicChime();
+          window.location.href = info.file;
+          return;
+        }
+
+        // Unlocked (or Parent Preview ON), waiting for file ngay-XX.html
+        openDayModal(dayNum);
+      }
+
+      function openDayModal(dayNum) {
+        const info = getDayInfo(dayNum);
+        const todayNum = getEffectiveTodayDayNumber();
+        const unlockedByDate = dayNum <= todayNum;
+        const prog = getDayLiveProgress(dayNum);
+
+        document.getElementById('modalDayIcon').textContent = info.icon;
+        document.getElementById('modalDayBadge').textContent =
+          `NGÀY ${pad2(dayNum)} / ${TOTAL_DAYS} • ${formatFullVNDate(info.dateObj).toUpperCase()}`;
+        document.getElementById('modalDayTitle').textContent = info.title;
+
+        const descEl = document.getElementById('modalDayDesc');
+        const actionsEl = document.getElementById('modalDayActions');
+        actionsEl.innerHTML = '';
+
+        if (info.hasFile) {
+          descEl.textContent = info.subtitle;
+          const goBtn = document.createElement('a');
+          goBtn.href = info.file;
+          goBtn.className = 'toy-btn shine-3d w-full py-3.5 px-5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 border-b-6 border-emerald-700 text-white font-black text-lg flex items-center justify-center gap-2 shadow-lg';
+          goBtn.innerHTML = `<span>🚀 Vào học Ngày ${dayNum} ngay</span>`;
+          actionsEl.appendChild(goBtn);
+        } else {
+          const statusNote = unlockedByDate
+            ? `Bài học Ngày ${dayNum} (${formatDDMMYYYY(info.dateObj)}) đang chờ bố/thầy thêm tệp ${info.file}.`
+            : `Đang ở chế độ Phụ huynh xem trước cho Ngày ${dayNum} (${formatDDMMYYYY(info.dateObj)}). Tệp dự kiến: ${info.file}.`;
+          descEl.textContent = `${statusNote} Khi tệp ${info.file} được đưa lên, nút "Vào học ngay" sẽ tự động sáng lên!`;
+
+          // Direct try-open button (helpful on local file:// when parent just dropped ngay-XX.html)
+          const tryLink = document.createElement('a');
+          tryLink.href = info.file;
+          tryLink.className = 'toy-btn w-full py-3 px-4 rounded-2xl bg-sky-500 hover:bg-sky-400 border-b-4 border-sky-700 text-white font-black text-sm sm:text-base flex items-center justify-center gap-2 shadow';
+          tryLink.innerHTML = `<span>🔎 Mở thử tệp ${info.file}</span>`;
+          actionsEl.appendChild(tryLink);
+        }
+
+        // Toggle mark completed button for parent convenience
+        const markBtn = document.createElement('button');
+        markBtn.type = 'button';
+        markBtn.className = 'toy-btn w-full py-2.5 px-4 rounded-2xl bg-amber-100 hover:bg-amber-200 border-2 border-amber-300 text-amber-900 font-extrabold text-xs sm:text-sm';
+        markBtn.textContent = prog.isCompleted
+          ? `🔄 Bỏ đánh dấu hoàn thành Ngày ${dayNum}`
+          : `✅ Đánh dấu đã hoàn thành Ngày ${dayNum}`;
+        markBtn.addEventListener('click', () => {
+          toggleDayCompletedManual(dayNum);
+          closeModal('modalDayInfo');
+        });
+        actionsEl.appendChild(markBtn);
+
+        const closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'toy-btn w-full py-2.5 px-4 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-sm';
+        closeBtn.textContent = 'Đóng lại';
+        closeBtn.addEventListener('click', () => closeModal('modalDayInfo'));
+        actionsEl.appendChild(closeBtn);
+
+        openModal('modalDayInfo');
+      }
+
+      function renderMapSection() {
+        const container = document.getElementById('sectionMapView');
+        container.innerHTML = '';
+
+        const todayNum = getEffectiveTodayDayNumber();
+        const chapters = (CONFIG.cacChangLon || []).filter(
+          c => state.chapterFilter === 0 || c.id === state.chapterFilter
+        );
+
+        chapters.forEach(chap => {
+          const wrap = document.createElement('div');
+          wrap.className = 'flex flex-col gap-3';
+
+          // Chapter Banner Header
+          let chapDone = 0;
+          const chapTotal = chap.denNgay - chap.tuNgay + 1;
+          for (let d = chap.tuNgay; d <= chap.denNgay; d++) {
+            if (getDayLiveProgress(d).isCompleted) chapDone++;
+          }
+          const startD = getDateForDayNumber(chap.tuNgay);
+          const endD = getDateForDayNumber(chap.denNgay);
+
+          const header = document.createElement('div');
+          header.className = 'storybook-tray rounded-3xl px-4 py-3 sm:px-5 sm:py-3.5 flex flex-wrap items-center justify-between gap-2';
+          header.innerHTML = `
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-br ${chap.gradient} text-white text-2xl sm:text-3xl flex items-center justify-center shadow-md shrink-0">
+                ${chap.icon}
+              </div>
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  <h3 class="font-black text-base sm:text-lg text-slate-800 leading-tight">${chap.ten}</h3>
+                  <span class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 font-black text-[11px]">
+                    ${formatDDMMYYYY(startD)} – ${formatDDMMYYYY(endD)}
+                  </span>
+                </div>
+                <p class="text-xs font-bold text-slate-600 truncate mt-0.5">${chap.moTa}</p>
+              </div>
+            </div>
+            <div class="px-3 py-1 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-black text-xs shrink-0">
+              ⭐ ${chapDone}/${chapTotal} ngày
+            </div>
+          `;
+          wrap.appendChild(header);
+
+          // 10-Day Grid
+          const grid = document.createElement('div');
+          grid.className = 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 sm:gap-4';
+
+          for (let d = chap.tuNgay; d <= chap.denNgay; d++) {
+            const info = getDayInfo(d);
+            const prog = getDayLiveProgress(d);
+            const isToday = d === todayNum;
+            const unlockedByDate = d <= todayNum;
+            const effectiveUnlocked = state.parentPreviewAll || unlockedByDate;
+
+            const card = document.createElement('button');
+            card.type = 'button';
+
+            let cardStyle = '';
+            let statusBadge = '';
+            let footerStatus = '';
+
+            if (!effectiveUnlocked) {
+              // Locked by future date
+              cardStyle = 'bg-slate-200/95 border-slate-300 text-slate-600 day-locked-future';
+              const diff = d - Math.max(0, todayNum);
+              statusBadge = `<span class="px-2 py-0.5 rounded-full bg-slate-300/90 text-slate-700 font-black text-[10px]">🔒 ${diff === 1 ? 'Mai mở' : `Còn ${diff}n`}</span>`;
+              footerStatus = `Mở ${formatDDMM(info.dateObj)}`;
+            } else if (info.hasFile) {
+              // Unlocked AND ready to play!
+              cardStyle = `shine-3d bg-gradient-to-b ${chap.gradient} ${chap.border} text-white ${isToday ? 'today-ring ring-4 ring-amber-300' : ''}`;
+              if (prog.isCompleted) {
+                statusBadge = `<span class="px-2 py-0.5 rounded-full bg-emerald-600/90 text-white font-black text-[10px] shadow">⭐ Đã xong</span>`;
+              } else if (isToday) {
+                statusBadge = `<span class="px-2 py-0.5 rounded-full bg-amber-300 text-amber-950 font-black text-[10px] shadow">🔥 HÔM NAY</span>`;
+              } else {
+                statusBadge = `<span class="px-2 py-0.5 rounded-full bg-white/30 text-white font-black text-[10px]">🔓 Vào học</span>`;
+              }
+              footerStatus = prog.doneStages > 0
+                ? `Tiến độ: ${prog.doneStages}/${prog.totalStages} ⭐`
+                : 'Vào học ngay ➡️';
+            } else {
+              // Unlocked (by date or parent preview), waiting for file ngay-XX.html
+              cardStyle = `bg-white/95 border-sky-300 text-slate-800 ${isToday ? 'today-ring ring-4 ring-amber-300' : ''}`;
+              statusBadge = !unlockedByDate
+                ? `<span class="px-2 py-0.5 rounded-full bg-violet-100 text-violet-700 font-black text-[10px]">👁️ Xem trước</span>`
+                : `<span class="px-2 py-0.5 rounded-full bg-sky-100 text-sky-700 font-black text-[10px]">🎨 Chờ bài</span>`;
+              footerStatus = `Chờ ${info.file}`;
+            }
+
+            card.className = `toy-btn day-card-3d rounded-[1.85rem] p-3.5 text-center flex flex-col items-center justify-between gap-2 shadow-xl border-b-8 ${cardStyle}`;
+            const datePillClass = (!effectiveUnlocked)
+              ? 'bg-slate-300/70 text-slate-700'
+              : info.hasFile
+                ? 'bg-black/15 text-white'
+                : 'bg-amber-100 text-amber-900';
+
+            card.innerHTML = `
+              <div class="w-full flex items-center justify-between gap-1">
+                <span class="px-2.5 py-0.5 rounded-full ${ info.hasFile && effectiveUnlocked ? 'bg-white/30 text-white' : 'bg-slate-800/10 text-slate-800' } font-black text-xs">
+                  Ngày ${pad2(d)}
+                </span>
+                ${statusBadge}
+              </div>
+
+              <div class="px-2.5 py-0.5 rounded-full ${datePillClass} font-extrabold text-[11px] tracking-tight">
+                ${formatShortVNDate(info.dateObj)}
+              </div>
+
+              <div class="day-icon-pedestal my-0.5">
+                <span class="day-icon-glyph">${info.icon}</span>
+              </div>
+
+              <div class="w-full">
+                <div class="font-black text-xs sm:text-sm leading-tight line-clamp-2 min-h-[2.1em]">
+                  ${info.hasFile ? info.shortTitle : `Bài học Ngày ${d}`}
+                </div>
+                <div class="mt-1 text-[11px] font-extrabold ${info.hasFile && effectiveUnlocked ? 'text-white/95 bg-black/15' : 'text-slate-600 bg-slate-100'} rounded-full px-2 py-0.5 truncate">
+                  ${footerStatus}
+                </div>
+              </div>
+            `;
+
+            card.addEventListener('click', () => handleDayCardClick(d, card));
+            grid.appendChild(card);
+          }
+
+          wrap.appendChild(grid);
+          container.appendChild(wrap);
+        });
+      }
+
+      // =========================================================
+      // MONTHLY CALENDAR VIEW (12/2026, 01/2027, 02/2027)
+      // =========================================================
+      function renderCalendarSection() {
+        const container = document.getElementById('sectionCalendarView');
+        container.innerHTML = '';
+
+        const todayNum = getEffectiveTodayDayNumber();
+        // Map 'YYYY-MM-DD' -> dayNum (1..60)
+        const dateToDayMap = {};
+        for (let d = 1; d <= TOTAL_DAYS; d++) {
+          const dt = getDateForDayNumber(d);
+          const key = `${dt.getFullYear()}-${pad2(dt.getMonth() + 1)}-${pad2(dt.getDate())}`;
+          dateToDayMap[key] = d;
+        }
+
+        // Collect unique (year, month) spanning Day 1..60
+        const months = [];
+        const seenM = new Set();
+        for (let d = 1; d <= TOTAL_DAYS; d++) {
+          const dt = getDateForDayNumber(d);
+          const mk = `${dt.getFullYear()}-${dt.getMonth()}`;
+          if (!seenM.has(mk)) {
+            seenM.add(mk);
+            months.push({ year: dt.getFullYear(), month: dt.getMonth() });
+          }
+        }
+
+        const dowHeaders = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+
+        months.forEach(({ year, month }) => {
+          const box = document.createElement('div');
+          box.className = 'storybook-tray rounded-[2rem] p-4 sm:p-5';
+
+          const monthLabel = `Tháng ${pad2(month + 1)} / ${year}`;
+          const firstDay = new Date(year, month, 1);
+          const daysInMonth = new Date(year, month + 1, 0).getDate();
+          // Monday-first offset: Sun(0)->6, Mon(1)->0, ...
+          const startOffset = (firstDay.getDay() + 6) % 7;
+
+          let cellsHtml = '';
+          for (let b = 0; b < startOffset; b++) {
+            cellsHtml += `<div class="h-20 sm:h-24 rounded-2xl bg-slate-100/40"></div>`;
+          }
+
+          for (let dom = 1; dom <= daysInMonth; dom++) {
+            const key = `${year}-${pad2(month + 1)}-${pad2(dom)}`;
+            const dayNum = dateToDayMap[key];
+
+            if (!dayNum) {
+              cellsHtml += `
+                <div class="h-20 sm:h-24 rounded-2xl bg-white/45 border border-slate-200/60 p-1.5 flex flex-col justify-between opacity-50">
+                  <span class="text-xs font-bold text-slate-400">${dom}</span>
+                </div>
+              `;
+            } else {
+              const info = getDayInfo(dayNum);
+              const prog = getDayLiveProgress(dayNum);
+              const isToday = dayNum === todayNum;
+              const effectiveUnlocked = state.parentPreviewAll || (dayNum <= todayNum);
+
+              let cellCls = '';
+              let badgeTxt = '';
+              if (!effectiveUnlocked) {
+                cellCls = 'bg-slate-100 border-2 border-slate-300 text-slate-500';
+                badgeTxt = '🔒';
+              } else if (info.hasFile) {
+                cellCls = `bg-gradient-to-br from-emerald-400 to-teal-500 border-2 border-emerald-700 text-white shadow-md ${isToday ? 'ring-4 ring-amber-300' : ''}`;
+                badgeTxt = prog.isCompleted ? '⭐' : isToday ? '🔥' : '🔓';
+              } else {
+                cellCls = `bg-sky-50 border-2 border-sky-300 text-sky-900 ${isToday ? 'ring-4 ring-amber-300' : ''}`;
+                badgeTxt = '🎨';
+              }
+
+              cellsHtml += `
+                <button type="button" data-cal-day="${dayNum}"
+                  class="toy-btn h-20 sm:h-24 rounded-2xl p-1.5 sm:p-2 flex flex-col justify-between text-left ${cellCls}">
+                  <div class="w-full flex items-center justify-between text-[11px] sm:text-xs font-black">
+                    <span>${pad2(dom)}/${pad2(month + 1)}</span>
+                    <span>${badgeTxt}</span>
+                  </div>
+                  <div class="text-center text-xl sm:text-2xl leading-none">${info.icon}</div>
+                  <div class="text-[10px] sm:text-[11px] font-black truncate w-full text-center">
+                    Ngày ${pad2(dayNum)}
+                  </div>
+                </button>
+              `;
+            }
+          }
+
+          box.innerHTML = `
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-lg sm:text-xl font-black text-rose-600">📅 ${monthLabel}</h3>
+              <span class="text-xs font-extrabold text-amber-800 bg-amber-100 px-3 py-1 rounded-full">Lộ trình 60 Ngày</span>
+            </div>
+            <div class="grid grid-cols-7 gap-1.5 sm:gap-2 mb-1.5 text-center">
+              ${dowHeaders.map(h => `<div class="text-xs font-black text-slate-600 py-1">${h}</div>`).join('')}
+            </div>
+            <div class="grid grid-cols-7 gap-1.5 sm:gap-2">
+              ${cellsHtml}
+            </div>
+          `;
+
+          box.querySelectorAll('[data-cal-day]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              const d = Number(btn.getAttribute('data-cal-day'));
+              handleDayCardClick(d, btn);
+            });
+          });
+
+          container.appendChild(box);
+        });
+      }
+
+      function renderTrophyModalContent() {
+        const totalCompleted = getTotalCompletedCount();
+        const todayNum = Math.max(0, Math.min(TOTAL_DAYS, getEffectiveTodayDayNumber()));
+        const day1Prog = getDayLiveProgress(1);
+
+        document.getElementById('trophySummaryStats').innerHTML = `
+          <div class="rounded-2xl bg-emerald-50 border-2 border-emerald-300 p-2.5 text-center">
+            <div class="text-2xl">✅</div>
+            <div class="text-2xl font-black text-emerald-700">${totalCompleted}</div>
+            <div class="text-[11px] font-extrabold text-emerald-800">Ngày hoàn thành</div>
+          </div>
+          <div class="rounded-2xl bg-amber-50 border-2 border-amber-300 p-2.5 text-center">
+            <div class="text-2xl">📅</div>
+            <div class="text-2xl font-black text-amber-700">${todayNum}/${TOTAL_DAYS}</div>
+            <div class="text-[11px] font-extrabold text-amber-800">Ngày đã mở</div>
+          </div>
+          <div class="rounded-2xl bg-pink-50 border-2 border-pink-300 p-2.5 text-center">
+            <div class="text-2xl">🌟</div>
+            <div class="text-2xl font-black text-pink-700">${day1Prog.doneStages}/10</div>
+            <div class="text-[11px] font-extrabold text-pink-800">Sticker Ngày 1</div>
+          </div>
+        `;
+
+        const grid = document.getElementById('trophyChaptersGrid');
+        grid.innerHTML = '';
+        (CONFIG.cacChangLon || []).forEach(c => {
+          let done = 0;
+          const total = c.denNgay - c.tuNgay + 1;
+          for (let d = c.tuNgay; d <= c.denNgay; d++) {
+            if (getDayLiveProgress(d).isCompleted) done++;
+          }
+          const earned = done >= total;
+          const card = document.createElement('div');
+          card.className = `rounded-2xl p-3 text-center border-2 flex flex-col items-center gap-1 ${
+            earned ? 'bg-amber-50 border-amber-400 shadow' : 'bg-slate-50 border-slate-200'
+          }`;
+          card.innerHTML = `
+            <span class="text-4xl ${earned ? '' : ' opacity-45 grayscale'}">${c.icon}</span>
+            <span class="font-black text-xs text-slate-800">${c.ten.split('•')[1] || c.ten}</span>
+            <span class="text-[11px] font-extrabold ${earned ? 'text-emerald-700' : 'text-slate-500'}">
+              ${done}/${total} ngày
+            </span>
+          `;
+          grid.appendChild(card);
+        });
+      }
+
+      function setViewMode(mode) {
+        state.activeView = mode;
+        const tabMap = document.getElementById('tabViewMap');
+        const tabCal = document.getElementById('tabViewCalendar');
+        const secMap = document.getElementById('sectionMapView');
+        const secCal = document.getElementById('sectionCalendarView');
+        const filters = document.getElementById('chapterFiltersBar');
+
+        if (mode === 'calendar') {
+          tabCal.className = 'toy-btn px-3.5 py-2 rounded-xl font-black text-xs sm:text-sm flex items-center gap-1.5 bg-rose-500 text-white shadow';
+          tabMap.className = 'toy-btn px-3.5 py-2 rounded-xl font-black text-xs sm:text-sm flex items-center gap-1.5 text-slate-700 hover:bg-amber-50';
+          secMap.classList.add('hidden');
+          filters.classList.add('hidden');
+          secCal.classList.remove('hidden');
+          secCal.classList.add('flex');
+          renderCalendarSection();
+        } else {
+          tabMap.className = 'toy-btn px-3.5 py-2 rounded-xl font-black text-xs sm:text-sm flex items-center gap-1.5 bg-rose-500 text-white shadow';
+          tabCal.className = 'toy-btn px-3.5 py-2 rounded-xl font-black text-xs sm:text-sm flex items-center gap-1.5 text-slate-700 hover:bg-amber-50';
+          secCal.classList.add('hidden');
+          secCal.classList.remove('flex');
+          secMap.classList.remove('hidden');
+          filters.classList.remove('hidden');
+          renderMapSection();
+        }
+      }
+
+      function renderAll() {
+        renderHeaderAndHero();
+        renderChapterFilters();
+        if (state.activeView === 'calendar') renderCalendarSection();
+        else renderMapSection();
+      }
+
+      // =========================================================
+      // MODALS & EVENTS
+      // =========================================================
+      function openModal(id) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.classList.remove('hidden');
+        el.classList.add('flex');
+      }
+
+      function closeModal(id) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.classList.add('hidden');
+        el.classList.remove('flex');
+      }
+
+      ['modalDayInfo', 'modalTrophy', 'modalParent'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.addEventListener('click', (e) => {
+            if (e.target === el) closeModal(id);
+          });
+        }
+      });
+
+      function greetChild() {
+        getAudioContext();
+        playMagicChime();
+        playClip('assets/welcome.mp3');
+        showToast('🐰', `Thỏ Bông chào bé ${state.childName}! Chúc con một ngày học thật vui!`, true);
+      }
+
+      document.getElementById('btnHeaderBunny').addEventListener('click', greetChild);
+      document.getElementById('btnHeroBunny').addEventListener('click', greetChild);
+
+      document.getElementById('btnToggleVoice').addEventListener('click', () => {
+        getAudioContext();
+        state.voiceOn = !state.voiceOn;
+        savePortalState();
+        renderHeaderAndHero();
+        if (state.voiceOn) {
+          playClip('assets/praise.mp3');
+          showToast('🔊', 'Đã bật âm thanh Thỏ Bông!', true);
+        } else {
+          if (currentAudio) currentAudio.pause();
+          showToast('🔇', 'Đã tạm tắt âm thanh', false);
+        }
+      });
+
+      function toggleParentPreview() {
+        state.parentPreviewAll = !state.parentPreviewAll;
+        savePortalState();
+        renderAll();
+        if (state.parentPreviewAll) {
+          playMagicChime();
+          autoDetectUploadedLessonFiles();
+          showToast('👁️', 'Đã bật chế độ Phụ huynh: Mở xem trước cả 60 ngày!', true);
+        } else {
+          showToast('📅', 'Đã quay về chế độ tự mở khóa theo ngày thực tế!', false);
+        }
+      }
+
+      document.getElementById('btnQuickParentPreview').addEventListener('click', toggleParentPreview);
+      document.getElementById('btnPreviewActivePill').addEventListener('click', toggleParentPreview);
+      document.getElementById('chkParentPreviewAll').addEventListener('change', (e) => {
+        state.parentPreviewAll = e.target.checked;
+        savePortalState();
+        renderAll();
+        if (state.parentPreviewAll) autoDetectUploadedLessonFiles();
+      });
+
+      document.getElementById('btnTrophyModal').addEventListener('click', () => {
+        renderTrophyModalContent();
+        openModal('modalTrophy');
+      });
+      document.getElementById('btnCloseTrophy').addEventListener('click', () => closeModal('modalTrophy'));
+
+      document.getElementById('btnParent').addEventListener('click', () => {
+        renderHeaderAndHero();
+        openModal('modalParent');
+      });
+      document.getElementById('btnCloseParent').addEventListener('click', () => closeModal('modalParent'));
+
+      function saveChildNameHandler() {
+        const inp = document.getElementById('inpChildName');
+        const val = (inp.value || '').trim() || 'Su Chin';
+        state.childName = val;
+        inp.value = val;
+        savePortalState();
+        renderAll();
+        playMagicChime();
+        showToast('🎉', `Đã lưu tên bé: ${val}!`, true);
+      }
+
+      document.getElementById('btnSaveChildName').addEventListener('click', saveChildNameHandler);
+      document.getElementById('inpChildName').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          saveChildNameHandler();
+        }
+      });
+
+      document.getElementById('selSimDate').addEventListener('change', (e) => {
+        const v = e.target.value;
+        state.simulatedDayNum = v === 'real' ? null : Number(v);
+        renderAll();
+        if (state.simulatedDayNum !== null) {
+          const dt = getDateForDayNumber(state.simulatedDayNum);
+          showToast('🗓️', `Đang xem thử giao diện Ngày ${state.simulatedDayNum} (${formatDDMMYYYY(dt)})`, true);
+        } else {
+          showToast('📍', 'Đã quay về ngày thực tế của thiết bị', false);
+        }
+      });
+
+      document.getElementById('btnResetPortalProgress').addEventListener('click', () => {
+        state.completedDays = [];
+        state.parentPreviewAll = false;
+        state.simulatedDayNum = null;
+        document.getElementById('selSimDate').value = 'real';
+        savePortalState();
+        closeModal('modalParent');
+        renderAll();
+        showToast('🔄', 'Đã đặt lại tiến độ trên trang lộ trình 60 ngày!', false);
+      });
+
+      document.getElementById('tabViewMap').addEventListener('click', () => setViewMode('map'));
+      document.getElementById('tabViewCalendar').addEventListener('click', () => setViewMode('calendar'));
+
+      // Refresh progress automatically when navigating back from ngay-01.html (bfcache / tab focus)
+      window.addEventListener('pageshow', () => {
+        loadPortalState();
+        renderAll();
+      });
+      window.addEventListener('focus', () => {
+        loadPortalState();
+        renderAll();
+      });
+
+      // INIT
+      loadPortalState();
+      renderAll();
+      autoDetectUploadedLessonFiles();
+    })();
+  </script>
+</body>
+</html>
