@@ -294,7 +294,7 @@
     '8 đỉnh': 'ans_8_dinh',
     '6 đỉnh': 'ans_6_dinh',
     '4 đỉnh': 'ans_4_dinh',
-    '4 đỉnh nhọn': 'ans_4_dinh',
+    '4 đỉnh nhọn': 'ans_4_dinh_nhon',
     '12 đỉnh': 'ans_12_dinh',
     '1 đỉnh nhọn': 'ans_1_dinh',
     '2 đỉnh nhọn': 'ans_2_dinh',
@@ -354,7 +354,7 @@
     };
   }
 
-  function buildObjPickQuestion(targetObjKey, distractorKeys, promptText, promptVoiceKey, shapeLabel, shapeVoiceKey, shapeKey) {
+  function buildObjPickQuestion(targetObjKey, distractorKeys, promptText, promptVoiceKey, shapeLabel, shapeVoiceKey, shapeKey, isNegation = false) {
     const target = OBJECT_META[targetObjKey];
     const others = shuffle(distractorKeys.filter(k => k !== targetObjKey)).slice(0, CHOICE_COUNT - 1);
     const chosenKeys = shuffle([targetObjKey, ...others]);
@@ -362,6 +362,7 @@
       engine: 'shape_solid',
       shapeMode: 'pick_obj',
       shapeKey: shapeKey || null,
+      isNegation,
       targetLabel: shapeLabel,
       prompt: promptText,
       promptVoiceKey,
@@ -388,6 +389,8 @@
       shapeKey: spec.shapeKey || (SHAPE_META[spec.svgKind] ? spec.svgKind : null),
       svgKind: spec.svgKind || null,
       emoji: spec.emoji || null,
+      isCountAttr: Boolean(spec.isCountAttr),
+      initialAngleId: spec.initialAngleId || null,
       prompt: spec.q,
       promptVoiceKey: spec.promptVoiceKey,
       answer: spec.ans,
@@ -580,7 +583,7 @@
         { id: 'front', icon: '👀', label: 'Nhìn trước', sub: 'Tam giác nhọn', svg: () => `<svg viewBox="0 0 80 80" class="w-12 h-12"><polygon points="40,12 68,66 12,66" fill="#34d399" stroke="#047857" stroke-width="3"/><circle cx="40" cy="12" r="5" fill="#ef4444"/></svg>`,
           bigSvg: () => `<svg viewBox="0 0 160 155" class="w-40 h-40 drop-shadow-lg"><polygon points="80,18 136,132 24,132" fill="#34d399" stroke="#047857" stroke-width="4" stroke-linejoin="round"/><circle cx="80" cy="18" r="8" fill="#ef4444" stroke="#fff" stroke-width="2"/><text x="80" y="96" text-anchor="middle" font-size="14" font-weight="900" fill="#064e3b">1 đỉnh nhọn</text></svg>` },
         { id: 'top', icon: '⬆️', label: 'Nhìn trên', sub: 'Đỉnh + Tròn', svg: () => `<svg viewBox="0 0 80 80" class="w-12 h-12"><circle cx="40" cy="40" r="26" fill="#6ee7b7" stroke="#047857" stroke-width="3"/><circle cx="40" cy="40" r="6" fill="#ef4444"/></svg>`,
-          bigSvg: () => `<svg viewBox="0 0 160 155" class="w-40 h-40 drop-shadow-lg"><circle cx="80" cy="76" r="54" fill="#6ee7b7" stroke="#047857" stroke-width="5"/><circle cx="80" cy="76" r="9" fill="#ef4444" stroke="#fff" stroke-width="2"/><text x="80" y="148" text-anchor="middle" font-size="13" font-weight="900" fill="#065f46">Đáy tròn + chấm đỉnh giữa!</text></svg>` },
+          bigSvg: () => `<svg viewBox="0 0 160 155" class="w-40 h-40 drop-shadow-lg"><circle cx="80" cy="76" r="54" fill="#6ee7b7" stroke="#047857" stroke-width="5"/><circle cx="80" cy="76" r="9" fill="#ef4444" stroke="#fff" stroke-width="2"/><text x="80" y="148" text-anchor="middle" font-size="11.5" font-weight="900" fill="#065f46">Đáy tròn + chấm đỉnh giữa!</text></svg>` },
         { id: 'iso', icon: '↗️', label: 'Góc 3D', sub: 'Đáy hình tròn', svg: () => `<svg viewBox="0 0 80 80" class="w-12 h-12"><path d="M40,12 L16,60 A24,8 0 0,0 64,60 Z" fill="#34d399" stroke="#047857" stroke-width="2.5"/><ellipse cx="40" cy="60" rx="24" ry="8" fill="#6ee7b7" stroke="#047857" stroke-width="2"/></svg>`,
           bigSvg: () => renderSolidSvg('cone').replace('w-36 h-36', 'w-40 h-40') }
       ]
@@ -618,7 +621,7 @@
     </div>`;
   }
 
-  function renderShapeShowcase(container, shapeKey, onInteractReplay) {
+  function renderShapeShowcase(container, shapeKey, onInteractReplay, initialAngleId = null) {
     const guide = SHAPE_GUIDE[shapeKey];
     if (!guide) return false;
 
@@ -647,11 +650,15 @@
       // 3D Multi-Angle Interactive Showcase!
       const isCss3d = Boolean(guide.css3d);
       const isSphere = shapeKey === 'sphere';
+      const defaultIdx = initialAngleId
+        ? Math.max(0, guide.views.findIndex(v => v.id === initialAngleId))
+        : (guide.views.length - 1);
+      const defaultView = guide.views[defaultIdx];
       const initialStage = isCss3d
         ? buildCss3dBoxHtml(guide.css3d)
         : isSphere
-          ? `<div id="solidAngleBig" class="flex items-center justify-center min-h-[156px] shape-float-gentle">${renderSolidSvg('sphere').replace('w-36 h-36', 'w-40 h-40')}</div>`
-          : `<div id="solidAngleBig" class="flex items-center justify-center min-h-[156px]">${guide.views[guide.views.length - 1].bigSvg()}</div>`;
+          ? `<div id="solidAngleBig" class="flex items-center justify-center min-h-[156px] shape-float-gentle">${(initialAngleId && defaultView.bigSvg) ? defaultView.bigSvg() : renderSolidSvg('sphere').replace('w-36 h-36', 'w-40 h-40')}</div>`
+          : `<div id="solidAngleBig" class="flex items-center justify-center min-h-[156px]">${defaultView.bigSvg()}</div>`;
 
       card.innerHTML = `
         <div class="inline-flex flex-wrap items-center justify-center gap-2">
@@ -666,7 +673,7 @@
           </div>
           <div class="grid grid-cols-${guide.views.length} gap-2 w-full max-w-md pt-0.5">
             ${guide.views.map((v, vi) => `
-              <button type="button" data-angle-idx="${vi}" class="angle-mini-card ${vi === guide.views.length - 1 ? 'active' : ''}">
+              <button type="button" data-angle-idx="${vi}" class="angle-mini-card ${vi === defaultIdx ? 'active' : ''}">
                 ${v.svg()}
                 <span class="text-[11px] font-black text-sky-900 leading-tight">${v.icon} ${v.label}</span>
                 <span class="text-[10px] font-extrabold text-amber-700 leading-tight">${v.sub}</span>
@@ -691,6 +698,10 @@
         const vp = card.querySelector('.scene-3d-viewport');
         const rotEl = card.querySelector('.solid-3d-rotator');
         const btnSpin = card.querySelector('#btnSpin3d');
+        if (initialAngleId && defaultView.rot) {
+          rotEl.classList.remove('auto-spin');
+          rotEl.style.transform = defaultView.rot;
+        }
         let rx = -24, ry = -35, dragging = false, sx = 0, sy = 0;
 
         const stopSpin = () => rotEl.classList.remove('auto-spin');
@@ -812,29 +823,29 @@
           () => buildShapePickQuestion('hexagon', ['hexagon', 'pentagon', 'rect', 'triangle']),
           () => buildNameShapeQuestion({ svgKind: 'pentagon', q: 'Hình phẳng có 5 cạnh này gọi là hình gì?', promptVoiceKey: 'sh_ask_pent_desc', ans: 'Hình ngũ giác', opts: ['Hình ngũ giác', 'Hình lục giác', 'Hình vuông', 'Hình tam giác'] }),
           () => buildNameShapeQuestion({ svgKind: 'hexagon', q: 'Hình tổ ong có 6 cạnh bằng nhau gọi là hình gì?', promptVoiceKey: 'sh_ask_hex_desc', ans: 'Hình lục giác', opts: ['Hình lục giác', 'Hình ngũ giác', 'Hình chữ nhật', 'Hình tam giác'] }),
-          () => buildNameShapeQuestion({ svgKind: 'sphere', q: 'Trong các khối sau, khối nào có thể LĂN TRÒN theo mọi hướng?', promptVoiceKey: 'sh_ask_roll_all', ans: 'Khối cầu ⚽', opts: ['Khối cầu ⚽', 'Khối lập phương 🎲', 'Khối hộp chữ nhật 📦', 'Khối chóp 🔺'] }),
-          () => buildNameShapeQuestion({ svgKind: 'cylinder', q: 'Khối nào đặt đứng thì đứng yên, đặt nằm ngang thì lăn được?', promptVoiceKey: 'sh_ask_roll_cyl', ans: 'Khối trụ 🥫', opts: ['Khối trụ 🥫', 'Khối lập phương 🎲', 'Khối hộp chữ nhật 📦', 'Khối chóp 🔺'] }),
-          () => buildNameShapeQuestion({ svgKind: 'cone', q: 'Mặt đáy tròn ở phía dưới của Khối nón là hình phẳng gì?', promptVoiceKey: 'sh_ask_cone_base', ans: 'Hình tròn', opts: ['Hình tròn', 'Hình vuông', 'Hình tam giác', 'Hình chữ nhật'] }),
-          () => buildNameShapeQuestion({ svgKind: 'cube', q: 'Mỗi mặt phẳng của Khối lập phương là hình gì?', promptVoiceKey: 'sh_ask_cube_face', ans: 'Hình vuông', opts: ['Hình vuông', 'Hình tròn', 'Hình tam giác', 'Hình lục giác'] })
+          () => buildNameShapeQuestion({ emoji: '⚽  🎲  📦  🔺', q: 'Trong các khối sau, khối nào có thể LĂN TRÒN theo mọi hướng?', promptVoiceKey: 'sh_ask_roll_all', shapeKey: 'sphere', ans: 'Khối cầu ⚽', opts: ['Khối cầu ⚽', 'Khối lập phương 🎲', 'Khối hộp chữ nhật 📦', 'Khối chóp 🔺'] }),
+          () => buildNameShapeQuestion({ emoji: '🥫  🎲  📦  🔺', q: 'Khối nào đặt đứng thì đứng yên, đặt nằm ngang thì lăn được?', promptVoiceKey: 'sh_ask_roll_cyl', shapeKey: 'cylinder', initialAngleId: 'side', ans: 'Khối trụ 🥫', opts: ['Khối trụ 🥫', 'Khối lập phương 🎲', 'Khối hộp chữ nhật 📦', 'Khối chóp 🔺'] }),
+          () => buildNameShapeQuestion({ svgKind: 'cone', q: 'Mặt đáy tròn ở phía dưới của Khối nón là hình phẳng gì?', promptVoiceKey: 'sh_ask_cone_base', shapeKey: 'cone', initialAngleId: 'top', ans: 'Hình tròn', opts: ['Hình tròn', 'Hình vuông', 'Hình tam giác', 'Hình chữ nhật'] }),
+          () => buildNameShapeQuestion({ svgKind: 'cube', q: 'Mỗi mặt phẳng của Khối lập phương là hình gì?', promptVoiceKey: 'sh_ask_cube_face', shapeKey: 'cube', initialAngleId: 'front', ans: 'Hình vuông', opts: ['Hình vuông', 'Hình tròn', 'Hình tam giác', 'Hình lục giác'] })
         ],
         4: [
           () => buildShapePickQuestion('pyramid', ['pyramid', 'cylinder', 'sphere', 'box']),
-          () => buildNameShapeQuestion({ svgKind: 'pyramid', q: 'Khối giống Kim tự tháp này gọi là khối gì?', promptVoiceKey: 'sh_ask_3d', ans: 'Khối chóp', opts: ['Khối chóp', 'Khối trụ', 'Khối cầu', 'Khối hộp chữ nhật'] }),
-          () => buildNameShapeQuestion({ svgKind: 'cube', q: 'Một Khối lập phương có tất cả mấy mặt hình vuông?', promptVoiceKey: 'sh_ask_cube_faces_cnt', ans: '6 mặt', opts: ['6 mặt', '4 mặt', '5 mặt', '8 mặt'] }),
-          () => buildNameShapeQuestion({ svgKind: 'cylinder', q: 'Một Khối trụ (như lon sữa) có mấy mặt phẳng hình tròn?', promptVoiceKey: 'sh_ask_cyl_faces_cnt', ans: '2 mặt tròn', opts: ['2 mặt tròn', '1 mặt tròn', '4 mặt tròn', '6 mặt tròn'] }),
-          () => buildObjPickQuestion('orange', ['milkbox', 'book', 'brick'], 'Vật nào sau đây KHÔNG phải Khối hộp chữ nhật?', 'obj_q_not_box', 'Quả cam', 'obj_orange', 'box')
+          () => buildNameShapeQuestion({ svgKind: 'pyramid', q: 'Khối giống Kim tự tháp này gọi là khối gì?', promptVoiceKey: 'sh_ask_pyramid', ans: 'Khối chóp', opts: ['Khối chóp', 'Khối trụ', 'Khối cầu', 'Khối hộp chữ nhật'] }),
+          () => buildNameShapeQuestion({ svgKind: 'cube', q: 'Một Khối lập phương có tất cả mấy mặt hình vuông?', promptVoiceKey: 'sh_ask_cube_faces_cnt', isCountAttr: true, ans: '6 mặt', opts: ['6 mặt', '4 mặt', '5 mặt', '8 mặt'] }),
+          () => buildNameShapeQuestion({ svgKind: 'cylinder', q: 'Một Khối trụ (như lon sữa) có mấy mặt phẳng hình tròn?', promptVoiceKey: 'sh_ask_cyl_faces_cnt', isCountAttr: true, ans: '2 mặt tròn', opts: ['2 mặt tròn', '1 mặt tròn', '4 mặt tròn', '6 mặt tròn'] }),
+          () => buildObjPickQuestion('orange', ['milkbox', 'book', 'brick'], 'Vật nào sau đây KHÔNG phải Khối hộp chữ nhật?', 'obj_q_not_box', 'Quả cam', 'obj_orange', 'box', true)
         ],
         5: [
           () => buildShapePickQuestion('cube', p3d),
           () => buildNameShapeQuestion({ svgKind: 'house3d', q: 'Ngôi nhà đồ chơi được ghép từ 2 hình khối nào?', promptVoiceKey: 'sh_ask_house', ans: 'Khối lập phương + Khối chóp', opts: ['Khối lập phương + Khối chóp', 'Khối cầu + Khối trụ', '2 Khối cầu', 'Khối trụ + Khối tròn'] }),
-          () => buildNameShapeQuestion({ svgKind: 'rocket3d', q: 'Chiếc tên lửa đồ chơi được ghép từ Khối trụ và khối nào ở đỉnh?', promptVoiceKey: 'sh_ask_rocket', ans: 'Khối nón', opts: ['Khối nón', 'Khối cầu', 'Khối lập phương', 'Khối hộp chữ nhật'] }),
-          () => buildNameShapeQuestion({ svgKind: 'cube', q: 'Khối lập phương có bao nhiêu ĐỈNH nhọn ở các góc?', promptVoiceKey: 'sh_ask_cube_verts', ans: '8 đỉnh', opts: ['8 đỉnh', '6 đỉnh', '4 đỉnh', '12 đỉnh'] }),
-          () => buildNameShapeQuestion({ svgKind: 'cone', q: 'Khối nón có mấy đỉnh nhọn ở phía trên cùng?', promptVoiceKey: 'sh_ask_cone_verts', ans: '1 đỉnh nhọn', opts: ['1 đỉnh nhọn', '2 đỉnh nhọn', '4 đỉnh nhọn', '0 đỉnh nhọn'] })
+          () => buildNameShapeQuestion({ svgKind: 'rocket3d', q: 'Chiếc tên lửa đồ chơi được ghép từ Khối trụ và khối nào ở đỉnh?', promptVoiceKey: 'sh_ask_rocket', shapeKey: 'cone', ans: 'Khối nón', opts: ['Khối nón', 'Khối cầu', 'Khối lập phương', 'Khối hộp chữ nhật'] }),
+          () => buildNameShapeQuestion({ svgKind: 'cube', q: 'Khối lập phương có bao nhiêu ĐỈNH nhọn ở các góc?', promptVoiceKey: 'sh_ask_cube_verts', isCountAttr: true, ans: '8 đỉnh', opts: ['8 đỉnh', '6 đỉnh', '4 đỉnh', '12 đỉnh'] }),
+          () => buildNameShapeQuestion({ svgKind: 'cone', q: 'Khối nón có mấy đỉnh nhọn ở phía trên cùng?', promptVoiceKey: 'sh_ask_cone_verts', isCountAttr: true, ans: '1 đỉnh nhọn', opts: ['1 đỉnh nhọn', '2 đỉnh nhọn', '4 đỉnh nhọn', '0 đỉnh nhọn'] })
         ],
         6: [
           () => buildShapePickQuestion('cylinder', p3d),
-          () => buildNameShapeQuestion({ svgKind: 'cylinder', q: 'Nếu nhìn thẳng TỪ TRÊN XUỐNG một Khối trụ đang đứng, ta thấy hình gì?', promptVoiceKey: 'sh_ask_top_cyl', ans: 'Hình tròn', opts: ['Hình tròn', 'Hình vuông', 'Hình tam giác', 'Hình chữ nhật'] }),
-          () => buildNameShapeQuestion({ svgKind: 'cube', q: 'Nếu nhìn thẳng TỪ TRÊN XUỐNG một Khối lập phương, ta thấy hình gì?', promptVoiceKey: 'sh_ask_top_cube', ans: 'Hình vuông', opts: ['Hình vuông', 'Hình tròn', 'Hình tam giác', 'Hình lục giác'] }),
+          () => buildNameShapeQuestion({ svgKind: 'cylinder', q: 'Nếu nhìn thẳng TỪ TRÊN XUỐNG một Khối trụ đang đứng, ta thấy hình gì?', promptVoiceKey: 'sh_ask_top_cyl', shapeKey: 'cylinder', initialAngleId: 'top', ans: 'Hình tròn', opts: ['Hình tròn', 'Hình vuông', 'Hình tam giác', 'Hình chữ nhật'] }),
+          () => buildNameShapeQuestion({ svgKind: 'cube', q: 'Nếu nhìn thẳng TỪ TRÊN XUỐNG một Khối lập phương, ta thấy hình gì?', promptVoiceKey: 'sh_ask_top_cube', shapeKey: 'cube', initialAngleId: 'top', ans: 'Hình vuông', opts: ['Hình vuông', 'Hình tròn', 'Hình tam giác', 'Hình lục giác'] }),
           () => buildNameShapeQuestion({ emoji: '⚽  🍊  🎱  🎲', q: 'Tìm vật KHÁC LOẠI về hình khối trong các vật sau:', promptVoiceKey: 'sh_ask_odd_cube', shapeKey: 'cube', ans: '🎲 Xúc xắc (Khối lập phương)', opts: ['🎲 Xúc xắc (Khối lập phương)', '⚽ Quả bóng', '🍊 Quả cam', '🎱 Bi da'] }),
           () => buildNameShapeQuestion({ emoji: '🥫  🥤  🔋  🍦', q: 'Tìm vật KHÁC LOẠI về hình khối trong các vật sau:', promptVoiceKey: 'sh_ask_odd_cone', shapeKey: 'cone', ans: '🍦 Kem ốc quế (Khối nón)', opts: ['🍦 Kem ốc quế (Khối nón)', '🥫 Lon đồ hộp', '🥤 Cốc tròn', '🔋 Cục pin'] })
         ]
@@ -851,7 +862,7 @@
           engine, mode, a, ans, answer: ans,
           choices: numChoices(ans, 1, 9),
           prompt: `Khung 10 đang có ${a} quả táo. Cần thêm mấy quả nữa để tròn đúng 10 quả?`,
-          voiceKey: 'split_story'
+          voiceKey: 'bond10_q'
         };
       }
       if (mode === 'make10_add') {
@@ -900,7 +911,7 @@
         engine, start, delta, answer: ans,
         choices: numChoices(ans, Math.max(0, minV - 5), maxV + 5, CHOICE_COUNT, Math.abs(delta) >= 5 ? 5 : 1),
         prompt: `Thỏ Bông đang ở ô số ${start}, ${dirTxt} thì tới ô số mấy?`,
-        voiceKey: delta > 0 ? 'next1' : (delta === -2 ? 'prev2' : 'prev1')
+        voiceKey: delta > 0 ? (delta === 1 ? 'next1' : 'hop_fwd_gen') : (delta === -2 ? 'prev2' : (delta === -1 ? 'prev1' : 'hop_back_gen'))
       };
     }
 
@@ -996,7 +1007,7 @@
           { value: '=', label: 'Bằng nhau', sym: '=', voiceKey: 'cmp_eq' }
         ],
         prompt: `Cá Sấu so sánh: giữa ${left} và ${right}, chọn dấu lớn hơn, nhỏ hơn hay bằng nhé!`,
-        voiceKey: 'compare'
+        voiceKey: 'cmp_num_q'
       };
     }
 
@@ -1045,7 +1056,7 @@
           engine, mode, expr: `${a} + ${b} = ?`, answer: ans,
           choices: numChoices(ans, Math.max(2, ans - 10), Math.max(maxV + 5, ans + 5), CHOICE_COUNT, mode === 'add_tens' ? 10 : 1),
           prompt: `Tính nhẩm siêu tốc: ${a} cộng ${b} bằng bao nhiêu?`,
-          voiceKey: 'combine_story'
+          voiceKey: 'math_add_q'
         };
       }
       if (mode === 'sub_20' || mode === 'sub_no_borrow' || mode === 'sub_tens' || mode === 'sub_2d1d' || mode === 'sub_2d_tens') {
@@ -1077,7 +1088,7 @@
           engine, mode, expr: `${a} − ${b} = ?`, answer: ans,
           choices: numChoices(ans, 0, maxV, CHOICE_COUNT, mode === 'sub_tens' ? 10 : 1),
           prompt: `Tính nhẩm phép trừ: ${a} trừ ${b} còn lại bao nhiêu?`,
-          voiceKey: 'split_story'
+          voiceKey: 'math_sub_q'
         };
       }
       if (mode === 'add3') {
@@ -1210,7 +1221,7 @@
       return {
         engine, mode, hour, half, answer: ans, choices: shuffle(Array.from(opts)),
         prompt: half ? 'Nhìn kim ngắn và kim dài: Đồng hồ đang chỉ mấy giờ rưỡi?' : 'Nhìn đồng hồ thật kỹ: Bây giờ là mấy giờ đúng?',
-        voiceKey: 'count'
+        voiceKey: 'clock_q'
       };
     }
 
@@ -1230,7 +1241,7 @@
           engine, mode, pay, price, item: it, answer: `${ans}k`,
           choices: numChoices(ans, 1, pay - 1).map(v => `${v}k`),
           prompt: `Mua ${it.n} giá ${price} nghìn, đưa cô bán hàng ${pay} nghìn. Được thối lại bao nhiêu?`,
-          voiceKey: 'split_story'
+          voiceKey: 'shop_q'
         };
       }
       const it1 = items[idx % items.length], it2 = items[(idx + 2) % items.length];
@@ -1240,7 +1251,7 @@
         engine, mode: 'total', it1, it2, p1, p2, answer: `${ans}k`,
         choices: numChoices(ans, 4, 20).map(v => `${v}k`),
         prompt: `Mua ${it1.n} ${p1} nghìn và ${it2.n} ${p2} nghìn. Hết tất cả bao nhiêu tiền?`,
-        voiceKey: 'combine_story'
+        voiceKey: 'shop_q'
       };
     }
 
@@ -1270,7 +1281,7 @@
         return {
           engine, mode, cols, answer: ans, choices: numChoices(ans, 3, 12),
           prompt: 'Đếm thật tinh xem tháp gỗ 3D được xếp từ bao nhiêu khối lập phương?',
-          voiceKey: 'count'
+          voiceKey: 'cubes_q'
         };
       }
       if (mode === 'symmetry') {
@@ -2226,21 +2237,33 @@
           state.autoNextTimer = setTimeout(() => goNextQuestion(true), ms);
         };
         const playShapeExplainVoice = (fullSeq = true) => {
-          const seq = fullSeq
-            ? ['sh_here_is', q.answerVoiceKey, ...(q.shapeConfirmVoice && VOICE_CLIPS[q.shapeConfirmVoice] ? [q.shapeConfirmVoice] : []), guide.descVoice]
-            : [guide.descVoice];
+          let seq;
+          if (!fullSeq) {
+            seq = [guide.descVoice];
+          } else if (q.isNegation) {
+            // "Vật nào KHÔNG phải Khối hộp chữ nhật?" -> "Chính xác rồi! Quả cam không phải khối hộp chữ nhật! + desc_box"
+            seq = ['sh_not_box_confirm', guide.descVoice];
+          } else if (q.shapeMode === 'pick_obj' && q.shapeConfirmVoice && VOICE_CLIPS[q.shapeConfirmVoice]) {
+            // "Quả bóng có dạng Hình tròn! + desc_circle"
+            seq = ['sh_here_is', q.answerVoiceKey, 'sh_has_form', q.shapeConfirmVoice, guide.descVoice];
+          } else if (q.isCountAttr) {
+            // "Chính xác rồi! Sáu mặt! + desc_cube" (natural grammar, no "Đây là Sáu mặt")
+            seq = ['sh_correct_ok', q.answerVoiceKey, guide.descVoice];
+          } else {
+            seq = ['sh_here_is', q.answerVoiceKey, guide.descVoice];
+          }
           playVoiceSeq(seq.filter(k => k && VOICE_CLIPS[k]), () => scheduleShowcaseNext(6500));
         };
         renderShapeShowcase(els.visualStage, q.shapeKey, (replayAudio) => {
           if (replayAudio) playShapeExplainVoice(false);
           else scheduleShowcaseNext(9000);
-        });
+        }, q.initialAngleId || null);
         syncNextBtn(true, '➡️ Câu tiếp theo (xem xong bấm qua nhé!)');
         playShapeExplainVoice(true);
       } else if (isShapeQ && q.answerVoiceKey && VOICE_CLIPS[q.answerVoiceKey]) {
-        const seq = ['sh_here_is', q.answerVoiceKey];
-        if (q.shapeConfirmVoice && VOICE_CLIPS[q.shapeConfirmVoice]) seq.push(q.shapeConfirmVoice);
-        seq.push(pick(['praise_1', 'praise_2', 'praise_3']));
+        const seq = q.engine === 'geo_measure'
+          ? ['sh_correct_ok', q.answerVoiceKey, pick(['praise_1', 'praise_2', 'praise_3'])]
+          : ['sh_here_is', q.answerVoiceKey, pick(['praise_1', 'praise_2', 'praise_3'])];
         playVoiceSeq(seq);
         syncNextBtn(true);
         clearAutoNext();
