@@ -336,6 +336,7 @@
     return {
       engine: 'shape_solid',
       shapeMode: 'pick_shape',
+      shapeKey: targetKey,
       targetKey,
       targetLabel: t.label,
       prompt: `Bé ${getChildName()} hãy tìm và chọn ${t.label} nhé!`,
@@ -353,13 +354,14 @@
     };
   }
 
-  function buildObjPickQuestion(targetObjKey, distractorKeys, promptText, promptVoiceKey, shapeLabel, shapeVoiceKey) {
+  function buildObjPickQuestion(targetObjKey, distractorKeys, promptText, promptVoiceKey, shapeLabel, shapeVoiceKey, shapeKey) {
     const target = OBJECT_META[targetObjKey];
     const others = shuffle(distractorKeys.filter(k => k !== targetObjKey)).slice(0, CHOICE_COUNT - 1);
     const chosenKeys = shuffle([targetObjKey, ...others]);
     return {
       engine: 'shape_solid',
       shapeMode: 'pick_obj',
+      shapeKey: shapeKey || null,
       targetLabel: shapeLabel,
       prompt: promptText,
       promptVoiceKey,
@@ -383,6 +385,7 @@
     return {
       engine: 'shape_solid',
       shapeMode: 'name_shape',
+      shapeKey: spec.shapeKey || (SHAPE_META[spec.svgKind] ? spec.svgKind : null),
       svgKind: spec.svgKind || null,
       emoji: spec.emoji || null,
       prompt: spec.q,
@@ -397,6 +400,370 @@
       speakChoicesSequentially: true,
       voiceKey: spec.promptVoiceKey || 'sh_ask_2d'
     };
+  }
+
+  // =========================================================
+  // PRESCHOOL VISUAL GUIDE: 2D SIMPLE MEMORY + 3D MULTI-ANGLE
+  // =========================================================
+  const SHAPE_GUIDE = {
+    circle: {
+      dim: '2d', name: 'Hình tròn', descVoice: 'desc_circle',
+      shortDesc: 'Tròn xoe, KHÔNG có góc nhọn nào, lăn vòng vòng như bánh xe!',
+      badge: '0 góc nhọn • Lăn tròn được',
+      examples: ['⚽ Quả bóng', '🛞 Bánh xe', '🪙 Đồng xu', '☀️ Mặt trời'],
+      annotatedSvg: () => `<svg viewBox="0 0 180 155" class="w-44 h-36 sm:w-52 sm:h-44 drop-shadow-md">
+        <circle cx="90" cy="76" r="54" fill="#ffe4e6" stroke="#e11d48" stroke-width="6" stroke-dasharray="12 6"/>
+        <circle cx="90" cy="76" r="40" fill="#fb7185" opacity="0.28"/>
+        <path d="M 90 12 A 64 64 0 0 1 154 76" fill="none" stroke="#f59e0b" stroke-width="4" stroke-linecap="round"/>
+        <polygon points="154,76 146,66 161,66" fill="#f59e0b"/>
+        <text x="90" y="73" text-anchor="middle" font-size="16" font-weight="900" fill="#9f1239">Tròn xoe</text>
+        <text x="90" y="94" text-anchor="middle" font-size="12" font-weight="900" fill="#be123c">0 góc nhọn</text>
+        <text x="90" y="148" text-anchor="middle" font-size="12" font-weight="900" fill="#b45309">Đường cong tròn, không góc!</text>
+      </svg>`
+    },
+    square: {
+      dim: '2d', name: 'Hình vuông', descVoice: 'desc_square',
+      shortDesc: 'Có 4 cạnh dài BẰNG NHAU và 4 góc vuông như chiếc khăn tay!',
+      badge: '4 cạnh bằng nhau • 4 góc vuông',
+      examples: ['🪟 Cửa sổ', '🎲 Mặt xúc xắc', '🧩 Ô cờ'],
+      annotatedSvg: () => `<svg viewBox="0 0 180 165" class="w-44 h-40 sm:w-52 sm:h-44 drop-shadow-md">
+        <rect x="38" y="28" width="104" height="104" rx="6" fill="#bae6fd" stroke="#0284c7" stroke-width="6"/>
+        <line x1="84" y1="22" x2="84" y2="34" stroke="#e11d48" stroke-width="4"/><line x1="96" y1="22" x2="96" y2="34" stroke="#e11d48" stroke-width="4"/>
+        <line x1="84" y1="126" x2="84" y2="138" stroke="#e11d48" stroke-width="4"/><line x1="96" y1="126" x2="96" y2="138" stroke="#e11d48" stroke-width="4"/>
+        <line x1="32" y1="74" x2="44" y2="74" stroke="#e11d48" stroke-width="4"/><line x1="32" y1="86" x2="44" y2="86" stroke="#e11d48" stroke-width="4"/>
+        <line x1="136" y1="74" x2="148" y2="74" stroke="#e11d48" stroke-width="4"/><line x1="136" y1="86" x2="148" y2="86" stroke="#e11d48" stroke-width="4"/>
+        <circle cx="38" cy="28" r="7" fill="#f59e0b" stroke="#fff" stroke-width="2"/>
+        <circle cx="142" cy="28" r="7" fill="#f59e0b" stroke="#fff" stroke-width="2"/>
+        <circle cx="142" cy="132" r="7" fill="#f59e0b" stroke="#fff" stroke-width="2"/>
+        <circle cx="38" cy="132" r="7" fill="#f59e0b" stroke="#fff" stroke-width="2"/>
+        <text x="90" y="18" text-anchor="middle" font-size="12" font-weight="900" fill="#0369a1">Cạnh 1</text>
+        <text x="163" y="84" text-anchor="middle" font-size="11" font-weight="900" fill="#0369a1">2</text>
+        <text x="90" y="154" text-anchor="middle" font-size="12" font-weight="900" fill="#0369a1">Cạnh 3</text>
+        <text x="18" y="84" text-anchor="middle" font-size="11" font-weight="900" fill="#0369a1">4</text>
+        <text x="90" y="85" text-anchor="middle" font-size="14" font-weight="900" fill="#0c4a6e">Bằng nhau!</text>
+      </svg>`
+    },
+    triangle: {
+      dim: '2d', name: 'Hình tam giác', descVoice: 'desc_triangle',
+      shortDesc: 'Có 3 cạnh và 3 góc nhọn giống mái nhà và miếng bánh pizza!',
+      badge: '3 cạnh • 3 góc nhọn',
+      examples: ['🍕 Bánh pizza', '⛺ Mái nhà', '⚠️ Biển báo'],
+      annotatedSvg: () => `<svg viewBox="0 0 180 165" class="w-44 h-40 sm:w-52 sm:h-44 drop-shadow-md">
+        <polygon points="90,22 152,130 28,130" fill="#fef08a" stroke="#d97706" stroke-width="6" stroke-linejoin="round"/>
+        <circle cx="90" cy="22" r="8" fill="#ef4444" stroke="#fff" stroke-width="2"/>
+        <circle cx="152" cy="130" r="8" fill="#ef4444" stroke="#fff" stroke-width="2"/>
+        <circle cx="28" cy="130" r="8" fill="#ef4444" stroke="#fff" stroke-width="2"/>
+        <text x="45" y="76" text-anchor="middle" font-size="14" font-weight="900" fill="#92400e">1</text>
+        <text x="135" y="76" text-anchor="middle" font-size="14" font-weight="900" fill="#92400e">2</text>
+        <text x="90" y="150" text-anchor="middle" font-size="13" font-weight="900" fill="#92400e">Cạnh 3</text>
+        <text x="90" y="96" text-anchor="middle" font-size="13" font-weight="900" fill="#b45309">3 góc nhọn!</text>
+      </svg>`
+    },
+    rect: {
+      dim: '2d', name: 'Hình chữ nhật', descVoice: 'desc_rect',
+      shortDesc: 'Có 2 cạnh DÀI bằng nhau và 2 cạnh NGẮN bằng nhau giống cánh cửa!',
+      badge: '2 cạnh dài • 2 cạnh ngắn',
+      examples: ['🚪 Cánh cửa', '📺 Ti vi', '📱 Điện thoại'],
+      annotatedSvg: () => `<svg viewBox="0 0 210 150" class="w-52 h-36 sm:w-60 sm:h-40 drop-shadow-md">
+        <rect x="26" y="32" width="158" height="84" rx="5" fill="#d1fae5" stroke="none"/>
+        <line x1="26" y1="32" x2="184" y2="32" stroke="#ea580c" stroke-width="7" stroke-linecap="round"/>
+        <line x1="26" y1="116" x2="184" y2="116" stroke="#ea580c" stroke-width="7" stroke-linecap="round"/>
+        <line x1="26" y1="32" x2="26" y2="116" stroke="#0284c7" stroke-width="7" stroke-linecap="round"/>
+        <line x1="184" y1="32" x2="184" y2="116" stroke="#0284c7" stroke-width="7" stroke-linecap="round"/>
+        <circle cx="26" cy="32" r="6.5" fill="#f59e0b" stroke="#fff" stroke-width="2"/>
+        <circle cx="184" cy="32" r="6.5" fill="#f59e0b" stroke="#fff" stroke-width="2"/>
+        <circle cx="184" cy="116" r="6.5" fill="#f59e0b" stroke="#fff" stroke-width="2"/>
+        <circle cx="26" cy="116" r="6.5" fill="#f59e0b" stroke="#fff" stroke-width="2"/>
+        <text x="105" y="20" text-anchor="middle" font-size="13" font-weight="900" fill="#c2410c">Cạnh DÀI</text>
+        <text x="105" y="138" text-anchor="middle" font-size="13" font-weight="900" fill="#c2410c">Cạnh DÀI</text>
+        <text x="105" y="79" text-anchor="middle" font-size="13" font-weight="900" fill="#065f46">2 Dài • 2 Ngắn</text>
+        <text x="12" y="78" text-anchor="middle" font-size="10" font-weight="900" fill="#0369a1" transform="rotate(-90 12 78)">NGẮN</text>
+        <text x="199" y="78" text-anchor="middle" font-size="10" font-weight="900" fill="#0369a1" transform="rotate(90 199 78)">NGẮN</text>
+      </svg>`
+    },
+    pentagon: {
+      dim: '2d', name: 'Hình ngũ giác', descVoice: 'desc_pentagon',
+      shortDesc: 'Có đúng 5 cạnh và 5 góc giống ngôi nhà nhỏ có mái!',
+      badge: '5 cạnh • 5 góc',
+      examples: ['🏠 Ngôi nhà', '⚽ Ô bóng'],
+      annotatedSvg: () => `<svg viewBox="0 0 180 165" class="w-44 h-40 drop-shadow-md">
+        <polygon points="90,22 148,66 126,136 54,136 32,66" fill="#ede9fe" stroke="#7c3aed" stroke-width="6" stroke-linejoin="round"/>
+        <circle cx="90" cy="22" r="6.5" fill="#f59e0b" stroke="#fff" stroke-width="2"/>
+        <circle cx="148" cy="66" r="6.5" fill="#f59e0b" stroke="#fff" stroke-width="2"/>
+        <circle cx="126" cy="136" r="6.5" fill="#f59e0b" stroke="#fff" stroke-width="2"/>
+        <circle cx="54" cy="136" r="6.5" fill="#f59e0b" stroke="#fff" stroke-width="2"/>
+        <circle cx="32" cy="66" r="6.5" fill="#f59e0b" stroke="#fff" stroke-width="2"/>
+        <text x="90" y="92" text-anchor="middle" font-size="17" font-weight="900" fill="#5b21b6">5 cạnh!</text>
+        <text x="126" y="38" font-size="12" font-weight="900" fill="#6d28d9">1</text>
+        <text x="144" y="108" font-size="12" font-weight="900" fill="#6d28d9">2</text>
+        <text x="86" y="155" font-size="12" font-weight="900" fill="#6d28d9">3</text>
+        <text x="29" y="108" font-size="12" font-weight="900" fill="#6d28d9">4</text>
+        <text x="48" y="38" font-size="12" font-weight="900" fill="#6d28d9">5</text>
+      </svg>`
+    },
+    hexagon: {
+      dim: '2d', name: 'Hình lục giác', descVoice: 'desc_hexagon',
+      shortDesc: 'Có đúng 6 cạnh bằng nhau giống ô tổ ong của bạn ong!',
+      badge: '6 cạnh • 6 góc',
+      examples: ['🐝 Tổ ong', '🔩 Đai ốc'],
+      annotatedSvg: () => `<svg viewBox="0 0 180 165" class="w-44 h-40 drop-shadow-md">
+        <polygon points="90,20 144,50 144,114 90,144 36,114 36,50" fill="#ffedd5" stroke="#ea580c" stroke-width="6" stroke-linejoin="round"/>
+        <circle cx="90" cy="20" r="6" fill="#0ea5e9" stroke="#fff" stroke-width="2"/>
+        <circle cx="144" cy="50" r="6" fill="#0ea5e9" stroke="#fff" stroke-width="2"/>
+        <circle cx="144" cy="114" r="6" fill="#0ea5e9" stroke="#fff" stroke-width="2"/>
+        <circle cx="90" cy="144" r="6" fill="#0ea5e9" stroke="#fff" stroke-width="2"/>
+        <circle cx="36" cy="114" r="6" fill="#0ea5e9" stroke="#fff" stroke-width="2"/>
+        <circle cx="36" cy="50" r="6" fill="#0ea5e9" stroke="#fff" stroke-width="2"/>
+        <text x="90" y="88" text-anchor="middle" font-size="17" font-weight="900" fill="#c2410c">6 cạnh!</text>
+      </svg>`
+    },
+    sphere: {
+      dim: '3d', name: 'Khối cầu', descVoice: 'desc_sphere',
+      shortDesc: 'Tròn vo mọi phía như quả bóng! Nhìn trước, trên hay nghiêng đều là hình tròn!',
+      badge: 'Lăn mọi hướng • Mọi góc đều tròn',
+      examples: ['⚽ Quả bóng', '🍊 Quả cam', '🌍 Địa cầu'],
+      views: [
+        { id: 'front', icon: '👀', label: 'Nhìn trước', sub: 'Hình tròn', svg: () => `<svg viewBox="0 0 80 80" class="w-12 h-12"><defs><radialGradient id="sp1_${++svgUid}" cx="35%" cy="30%" r="65%"><stop offset="0%" stop-color="#fef08a"/><stop offset="50%" stop-color="#fb7185"/><stop offset="100%" stop-color="#9f1239"/></radialGradient></defs><circle cx="40" cy="40" r="30" fill="url(#sp1_${svgUid})" stroke="#881337" stroke-width="2.5"/></svg>`,
+          bigSvg: () => `<svg viewBox="0 0 160 155" class="w-40 h-40 drop-shadow-lg"><defs><radialGradient id="spb1_${++svgUid}" cx="35%" cy="30%" r="65%"><stop offset="0%" stop-color="#fef08a"/><stop offset="48%" stop-color="#fb7185"/><stop offset="100%" stop-color="#9f1239"/></radialGradient></defs><circle cx="80" cy="76" r="56" fill="url(#spb1_${svgUid})" stroke="#881337" stroke-width="3.5"/><text x="80" y="149" text-anchor="middle" font-size="13" font-weight="900" fill="#9f1239">Nhìn trước → Hình tròn!</text></svg>` },
+        { id: 'top', icon: '⬆️', label: 'Nhìn trên', sub: 'Vẫn tròn', svg: () => `<svg viewBox="0 0 80 80" class="w-12 h-12"><circle cx="40" cy="40" r="29" fill="#fda4af" stroke="#be123c" stroke-width="3"/><circle cx="40" cy="40" r="8" fill="#fef08a" opacity="0.8"/></svg>`,
+          bigSvg: () => `<svg viewBox="0 0 160 155" class="w-40 h-40 drop-shadow-lg"><circle cx="80" cy="74" r="54" fill="#fda4af" stroke="#be123c" stroke-width="5"/><circle cx="80" cy="74" r="14" fill="#fef08a" opacity="0.85"/><text x="80" y="148" text-anchor="middle" font-size="13" font-weight="900" fill="#9f1239">Nhìn trên → Vẫn tròn!</text></svg>` },
+        { id: 'iso', icon: '↗️', label: 'Góc nghiêng', sub: 'Lăn mọi phía', svg: () => `<svg viewBox="0 0 80 80" class="w-12 h-12"><defs><radialGradient id="sp2_${++svgUid}" cx="35%" cy="30%" r="65%"><stop offset="0%" stop-color="#fef08a"/><stop offset="50%" stop-color="#fb7185"/><stop offset="100%" stop-color="#9f1239"/></radialGradient></defs><circle cx="40" cy="40" r="29" fill="url(#sp2_${svgUid})" stroke="#881337" stroke-width="2.5"/><ellipse cx="40" cy="40" rx="29" ry="10" fill="none" stroke="rgba(255,255,255,0.75)" stroke-width="2" stroke-dasharray="4 3"/><ellipse cx="40" cy="40" rx="10" ry="29" fill="none" stroke="rgba(255,255,255,0.55)" stroke-width="2" stroke-dasharray="4 3"/></svg>`,
+          bigSvg: () => `<svg viewBox="0 0 160 155" class="w-40 h-40 drop-shadow-lg"><defs><radialGradient id="spb2_${++svgUid}" cx="35%" cy="30%" r="65%"><stop offset="0%" stop-color="#fef08a"/><stop offset="48%" stop-color="#fb7185"/><stop offset="100%" stop-color="#9f1239"/></radialGradient></defs><circle cx="80" cy="74" r="54" fill="url(#spb2_${svgUid})" stroke="#881337" stroke-width="3.5"/><ellipse cx="80" cy="74" rx="54" ry="18" fill="none" stroke="rgba(255,255,255,0.8)" stroke-width="3" stroke-dasharray="6 4"/><ellipse cx="80" cy="74" rx="18" ry="54" fill="none" stroke="rgba(255,255,255,0.6)" stroke-width="3" stroke-dasharray="6 4"/><text x="80" y="148" text-anchor="middle" font-size="13" font-weight="900" fill="#9f1239">Tròn vo → Lăn mọi phía!</text></svg>` }
+      ]
+    },
+    cube: {
+      dim: '3d', name: 'Khối lập phương', descVoice: 'desc_cube',
+      shortDesc: 'Có 6 mặt vuông bằng nhau giống cục xúc xắc! Đứng yên rất chắc chắn!',
+      badge: '6 mặt vuông • 8 đỉnh nhọn',
+      examples: ['🎲 Xúc xắc', '🧊 Đá lạnh', '🎁 Hộp quà'],
+      css3d: { w: 88, h: 88, d: 88, colors: ['#fde047', '#fbbf24', '#f59e0b', '#fcd34d', '#fef08a', '#d97706'], labels: ['1', '2', '3', '4', '5', '6'] },
+      views: [
+        { id: 'front', icon: '👀', label: 'Nhìn trước', sub: 'Hình vuông', rot: 'rotateX(0deg) rotateY(0deg)', svg: () => `<svg viewBox="0 0 80 80" class="w-12 h-12"><rect x="14" y="14" width="52" height="52" rx="4" fill="#fbbf24" stroke="#92400e" stroke-width="3.5"/><text x="40" y="47" text-anchor="middle" font-size="22" font-weight="900" fill="#78350f">1</text></svg>` },
+        { id: 'top', icon: '⬆️', label: 'Nhìn trên', sub: 'Hình vuông', rot: 'rotateX(-90deg) rotateY(0deg)', svg: () => `<svg viewBox="0 0 80 80" class="w-12 h-12"><rect x="14" y="14" width="52" height="52" rx="4" fill="#fef08a" stroke="#92400e" stroke-width="3.5"/><text x="40" y="47" text-anchor="middle" font-size="22" font-weight="900" fill="#78350f">5</text></svg>` },
+        { id: 'iso', icon: '↗️', label: 'Góc 3D', sub: '6 mặt vuông', rot: 'rotateX(-26deg) rotateY(-36deg)', svg: () => `<svg viewBox="0 0 80 80" class="w-12 h-12"><polygon points="18,28 40,14 66,28 44,42" fill="#fde047" stroke="#92400e" stroke-width="2.5"/><polygon points="44,42 66,28 66,58 44,72" fill="#f59e0b" stroke="#92400e" stroke-width="2.5"/><polygon points="18,28 44,42 44,72 18,58" fill="#fbbf24" stroke="#92400e" stroke-width="2.5"/></svg>` }
+      ]
+    },
+    box: {
+      dim: '3d', name: 'Khối hộp chữ nhật', descVoice: 'desc_box',
+      shortDesc: 'Giống hộp sữa tươi và quyển sách! Có 6 mặt phẳng hình chữ nhật!',
+      badge: '6 mặt phẳng • Dài hơn khối lập phương',
+      examples: ['🧃 Hộp sữa', '📕 Quyển sách', '🧱 Viên gạch'],
+      css3d: { w: 112, h: 72, d: 64, colors: ['#a78bfa', '#8b5cf6', '#c4b5fd', '#7c3aed', '#ddd6fe', '#6d28d9'], labels: ['1', '2', '3', '4', '5', '6'] },
+      views: [
+        { id: 'front', icon: '👀', label: 'Nhìn trước', sub: 'Chữ nhật', rot: 'rotateX(0deg) rotateY(0deg)', svg: () => `<svg viewBox="0 0 90 70" class="w-14 h-11"><rect x="8" y="14" width="74" height="42" rx="4" fill="#a78bfa" stroke="#5b21b6" stroke-width="3.5"/></svg>` },
+        { id: 'top', icon: '⬆️', label: 'Nhìn trên', sub: 'Chữ nhật', rot: 'rotateX(-90deg) rotateY(0deg)', svg: () => `<svg viewBox="0 0 90 70" class="w-14 h-11"><rect x="8" y="16" width="74" height="38" rx="4" fill="#ddd6fe" stroke="#5b21b6" stroke-width="3.5"/></svg>` },
+        { id: 'iso', icon: '↗️', label: 'Góc 3D', sub: 'Hộp chữ nhật', rot: 'rotateX(-24deg) rotateY(-34deg)', svg: () => `<svg viewBox="0 0 90 72" class="w-14 h-11"><polygon points="10,28 30,14 80,14 60,28" fill="#ddd6fe" stroke="#5b21b6" stroke-width="2.5"/><polygon points="60,28 80,14 80,48 60,62" fill="#7c3aed" stroke="#5b21b6" stroke-width="2.5"/><rect x="10" y="28" width="50" height="34" fill="#a78bfa" stroke="#5b21b6" stroke-width="2.5"/></svg>` }
+      ]
+    },
+    cylinder: {
+      dim: '3d', name: 'Khối trụ', descVoice: 'desc_cylinder',
+      shortDesc: 'Giống lon sữa! Nhìn trên thấy hình tròn, đặt đứng yên, đặt nằm thì lăn!',
+      badge: '2 mặt tròn • Đứng yên / Nằm lăn',
+      examples: ['🥫 Lon sữa', '🥤 Cốc tròn', '🔋 Cục pin'],
+      views: [
+        { id: 'front', icon: '👀', label: 'Nhìn trước', sub: 'Như lon sữa', svg: () => `<svg viewBox="0 0 80 80" class="w-12 h-12"><rect x="20" y="16" width="40" height="50" rx="4" fill="#38bdf8" stroke="#0369a1" stroke-width="3"/></svg>`,
+          bigSvg: () => `<svg viewBox="0 0 160 155" class="w-40 h-40 drop-shadow-lg"><rect x="42" y="24" width="76" height="106" rx="4" fill="#38bdf8" stroke="#0369a1" stroke-width="4"/><line x1="42" y1="24" x2="118" y2="24" stroke="#bae6fd" stroke-width="6"/><text x="80" y="82" text-anchor="middle" font-size="15" font-weight="900" fill="#0c4a6e">Nhìn trước</text></svg>` },
+        { id: 'top', icon: '⬆️', label: 'Nhìn trên', sub: 'Hình tròn!', svg: () => `<svg viewBox="0 0 80 80" class="w-12 h-12"><circle cx="40" cy="40" r="26" fill="#bae6fd" stroke="#0369a1" stroke-width="3.5"/></svg>`,
+          bigSvg: () => `<svg viewBox="0 0 160 155" class="w-40 h-40 drop-shadow-lg"><circle cx="80" cy="78" r="54" fill="#bae6fd" stroke="#0369a1" stroke-width="5"/><circle cx="80" cy="78" r="38" fill="#38bdf8" opacity="0.3"/><text x="80" y="75" text-anchor="middle" font-size="16" font-weight="900" fill="#0c4a6e">Nhìn trên</text><text x="80" y="96" text-anchor="middle" font-size="14" font-weight="900" fill="#0369a1">Hình tròn!</text></svg>` },
+        { id: 'side', icon: '↔️', label: 'Đặt nằm', sub: 'Lăn được!', svg: () => `<svg viewBox="0 0 90 70" class="w-14 h-11"><path d="M16,18 L66,18 A12,18 0 0,1 66,54 L16,54 Z" fill="#38bdf8" stroke="#0369a1" stroke-width="3"/><ellipse cx="16" cy="36" rx="11" ry="18" fill="#bae6fd" stroke="#0369a1" stroke-width="3"/></svg>`,
+          bigSvg: () => `<svg viewBox="0 0 190 140" class="w-48 h-36 drop-shadow-lg"><path d="M38,32 L138,32 A22,38 0 0,1 138,108 L38,108 Z" fill="#38bdf8" stroke="#0369a1" stroke-width="4"/><ellipse cx="38" cy="70" rx="22" ry="38" fill="#bae6fd" stroke="#0369a1" stroke-width="4"/><text x="95" y="130" text-anchor="middle" font-size="14" font-weight="900" fill="#0369a1">Đặt nằm → Lăn được! ➡️</text></svg>` },
+        { id: 'iso', icon: '↗️', label: 'Góc 3D', sub: '2 mặt tròn', svg: () => `<svg viewBox="0 0 80 80" class="w-12 h-12"><path d="M20,24 L20,60 A20,8 0 0,0 60,60 L60,24 Z" fill="#38bdf8" stroke="#0369a1" stroke-width="2.5"/><ellipse cx="40" cy="24" rx="20" ry="8" fill="#bae6fd" stroke="#0369a1" stroke-width="2.5"/></svg>`,
+          bigSvg: () => renderSolidSvg('cylinder').replace('w-36 h-36', 'w-40 h-40') }
+      ]
+    },
+    cone: {
+      dim: '3d', name: 'Khối nón', descVoice: 'desc_cone',
+      shortDesc: 'Giống mũ sinh nhật và kem ốc quế! Trên có 1 đỉnh nhọn, dưới có mặt tròn!',
+      badge: '1 đỉnh nhọn • Đáy hình tròn',
+      examples: ['🍦 Kem ốc quế', '🎉 Mũ sinh nhật', '⛺ Lều'],
+      views: [
+        { id: 'front', icon: '👀', label: 'Nhìn trước', sub: 'Tam giác nhọn', svg: () => `<svg viewBox="0 0 80 80" class="w-12 h-12"><polygon points="40,12 68,66 12,66" fill="#34d399" stroke="#047857" stroke-width="3"/><circle cx="40" cy="12" r="5" fill="#ef4444"/></svg>`,
+          bigSvg: () => `<svg viewBox="0 0 160 155" class="w-40 h-40 drop-shadow-lg"><polygon points="80,18 136,132 24,132" fill="#34d399" stroke="#047857" stroke-width="4" stroke-linejoin="round"/><circle cx="80" cy="18" r="8" fill="#ef4444" stroke="#fff" stroke-width="2"/><text x="80" y="96" text-anchor="middle" font-size="14" font-weight="900" fill="#064e3b">1 đỉnh nhọn</text></svg>` },
+        { id: 'top', icon: '⬆️', label: 'Nhìn trên', sub: 'Đỉnh + Tròn', svg: () => `<svg viewBox="0 0 80 80" class="w-12 h-12"><circle cx="40" cy="40" r="26" fill="#6ee7b7" stroke="#047857" stroke-width="3"/><circle cx="40" cy="40" r="6" fill="#ef4444"/></svg>`,
+          bigSvg: () => `<svg viewBox="0 0 160 155" class="w-40 h-40 drop-shadow-lg"><circle cx="80" cy="76" r="54" fill="#6ee7b7" stroke="#047857" stroke-width="5"/><circle cx="80" cy="76" r="9" fill="#ef4444" stroke="#fff" stroke-width="2"/><text x="80" y="148" text-anchor="middle" font-size="13" font-weight="900" fill="#065f46">Đáy tròn + chấm đỉnh giữa!</text></svg>` },
+        { id: 'iso', icon: '↗️', label: 'Góc 3D', sub: 'Đáy hình tròn', svg: () => `<svg viewBox="0 0 80 80" class="w-12 h-12"><path d="M40,12 L16,60 A24,8 0 0,0 64,60 Z" fill="#34d399" stroke="#047857" stroke-width="2.5"/><ellipse cx="40" cy="60" rx="24" ry="8" fill="#6ee7b7" stroke="#047857" stroke-width="2"/></svg>`,
+          bigSvg: () => renderSolidSvg('cone').replace('w-36 h-36', 'w-40 h-40') }
+      ]
+    },
+    pyramid: {
+      dim: '3d', name: 'Khối chóp', descVoice: 'desc_pyramid',
+      shortDesc: 'Giống kim tự tháp! Các mặt bên hình tam giác chụm lên 1 đỉnh nhọn!',
+      badge: '1 đỉnh nhọn • Mặt bên tam giác',
+      examples: ['⛺ Lều chóp', '🔺 Kim tự tháp'],
+      views: [
+        { id: 'front', icon: '👀', label: 'Nhìn trước', sub: 'Tam giác', svg: () => `<svg viewBox="0 0 80 80" class="w-12 h-12"><polygon points="40,12 68,66 12,66" fill="#fb923c" stroke="#9a3412" stroke-width="3"/></svg>`,
+          bigSvg: () => `<svg viewBox="0 0 160 155" class="w-40 h-40 drop-shadow-lg"><polygon points="80,18 136,132 24,132" fill="#fb923c" stroke="#9a3412" stroke-width="4"/><circle cx="80" cy="18" r="8" fill="#ef4444" stroke="#fff" stroke-width="2"/><text x="80" y="96" text-anchor="middle" font-size="14" font-weight="900" fill="#7c2d12">Mặt bên tam giác</text></svg>` },
+        { id: 'top', icon: '⬆️', label: 'Nhìn trên', sub: 'Đỉnh vuông', svg: () => `<svg viewBox="0 0 80 80" class="w-12 h-12"><rect x="14" y="14" width="52" height="52" fill="#fed7aa" stroke="#9a3412" stroke-width="3"/><line x1="14" y1="14" x2="66" y2="66" stroke="#9a3412" stroke-width="2"/><line x1="66" y1="14" x2="14" y2="66" stroke="#9a3412" stroke-width="2"/><circle cx="40" cy="40" r="6" fill="#ef4444"/></svg>`,
+          bigSvg: () => `<svg viewBox="0 0 160 155" class="w-40 h-40 drop-shadow-lg"><rect x="30" y="24" width="100" height="100" fill="#fed7aa" stroke="#9a3412" stroke-width="4"/><line x1="30" y1="24" x2="130" y2="124" stroke="#9a3412" stroke-width="3"/><line x1="130" y1="24" x2="30" y2="124" stroke="#9a3412" stroke-width="3"/><circle cx="80" cy="74" r="9" fill="#ef4444" stroke="#fff" stroke-width="2"/><text x="80" y="146" text-anchor="middle" font-size="13" font-weight="900" fill="#7c2d12">4 cạnh chụm vào 1 đỉnh!</text></svg>` },
+        { id: 'iso', icon: '↗️', label: 'Góc 3D', sub: 'Kim tự tháp', svg: () => `<svg viewBox="0 0 80 80" class="w-12 h-12"><polygon points="40,12 14,60 48,70" fill="#fb923c" stroke="#9a3412" stroke-width="2.5"/><polygon points="40,12 48,70 68,54" fill="#ea580c" stroke="#9a3412" stroke-width="2.5"/></svg>`,
+          bigSvg: () => renderSolidSvg('pyramid').replace('w-36 h-36', 'w-40 h-40') }
+      ]
+    }
+  };
+
+  function buildCss3dBoxHtml(cfg3d) {
+    const { w, h, d, colors, labels } = cfg3d;
+    const hw = w / 2, hh = h / 2, hd = d / 2;
+    const face = (bg, lbl, tw, th, tr) =>
+      `<div class="solid-3d-face" style="width:${tw}px;height:${th}px;margin-left:${-tw / 2}px;margin-top:${-th / 2}px;background:${bg};transform:${tr}">${lbl}</div>`;
+    return `<div class="scene-3d-viewport" title="Chạm kéo để xoay khối 3D">
+      <div class="solid-3d-rotator auto-spin" style="width:${w}px;height:${h}px">
+        ${face(colors[0], labels[0], w, h, `translateZ(${hd}px)`)}
+        ${face(colors[1], labels[1], w, h, `rotateY(180deg) translateZ(${hd}px)`)}
+        ${face(colors[2], labels[2], d, h, `rotateY(90deg) translateZ(${hw}px)`)}
+        ${face(colors[3], labels[3], d, h, `rotateY(-90deg) translateZ(${hw}px)`)}
+        ${face(colors[4], labels[4], w, d, `rotateX(90deg) translateZ(${hh}px)`)}
+        ${face(colors[5], labels[5], w, d, `rotateX(-90deg) translateZ(${hh}px)`)}
+      </div>
+    </div>`;
+  }
+
+  function renderShapeShowcase(container, shapeKey, onInteractReplay) {
+    const guide = SHAPE_GUIDE[shapeKey];
+    if (!guide) return false;
+
+    const card = document.createElement('div');
+    card.className = 'showcase-card-3d rounded-3xl p-4 sm:p-5 w-full max-w-xl flex flex-col items-center gap-3 animate-pop text-center';
+
+    if (guide.dim === '2d') {
+      card.innerHTML = `
+        <div class="inline-flex flex-wrap items-center justify-center gap-2">
+          <span class="px-3.5 py-1 rounded-full bg-emerald-500 text-white font-black text-sm shadow">✅ ${guide.name}</span>
+          <span class="px-3 py-1 rounded-full bg-amber-100 border border-amber-300 text-amber-900 font-black text-xs">${guide.badge}</span>
+        </div>
+        <div class="shape-float-gentle my-0.5">${guide.annotatedSvg()}</div>
+        <p class="text-base sm:text-lg font-black text-sky-950 bg-white/90 rounded-2xl px-4 py-2.5 border-2 border-sky-200 leading-snug max-w-md">
+          💡 ${guide.shortDesc}
+        </p>
+        <div class="flex flex-wrap items-center justify-center gap-2">
+          ${guide.examples.map(ex => `<span class="px-3 py-1 rounded-full bg-white border-2 border-amber-200 font-extrabold text-xs sm:text-sm text-amber-900 shadow-sm">${ex}</span>`).join('')}
+        </div>
+        <button id="btnShowcaseSpeak" type="button"
+          class="toy-btn px-5 py-2 rounded-2xl bg-sky-500 hover:bg-sky-400 border-b-4 border-sky-700 text-white font-black text-sm flex items-center gap-1.5 shadow">
+          <span>🔊</span><span>Nghe lại lời ghi nhớ</span>
+        </button>
+      `;
+    } else {
+      // 3D Multi-Angle Interactive Showcase!
+      const isCss3d = Boolean(guide.css3d);
+      const isSphere = shapeKey === 'sphere';
+      const initialStage = isCss3d
+        ? buildCss3dBoxHtml(guide.css3d)
+        : isSphere
+          ? `<div id="solidAngleBig" class="flex items-center justify-center min-h-[156px] shape-float-gentle">${renderSolidSvg('sphere').replace('w-36 h-36', 'w-40 h-40')}</div>`
+          : `<div id="solidAngleBig" class="flex items-center justify-center min-h-[156px]">${guide.views[guide.views.length - 1].bigSvg()}</div>`;
+
+      card.innerHTML = `
+        <div class="inline-flex flex-wrap items-center justify-center gap-2">
+          <span class="px-3.5 py-1 rounded-full bg-emerald-500 text-white font-black text-sm shadow">✅ ${guide.name} (3D)</span>
+          <span class="px-3 py-1 rounded-full bg-violet-100 border border-violet-300 text-violet-900 font-black text-xs">${guide.badge}</span>
+        </div>
+        <div class="w-full flex flex-col items-center gap-2">
+          <div id="solidStageWrap" class="w-full flex items-center justify-center min-h-[164px] py-1">${initialStage}</div>
+          <div class="flex flex-wrap items-center justify-center gap-2">
+            ${isCss3d ? `<button id="btnSpin3d" type="button" class="toy-btn px-3 py-1.5 rounded-xl bg-amber-400 border-b-4 border-amber-600 text-amber-950 font-black text-xs shadow">🔄 Tự xoay 3D</button>` : ''}
+            <span class="text-[11px] font-extrabold text-slate-600">${isCss3d ? 'Kéo bằng tay hoặc bấm chọn góc nhìn bên dưới!' : 'Bấm từng góc nhìn bên dưới để khám phá nhé!'}</span>
+          </div>
+          <div class="grid grid-cols-${guide.views.length} gap-2 w-full max-w-md pt-0.5">
+            ${guide.views.map((v, vi) => `
+              <button type="button" data-angle-idx="${vi}" class="angle-mini-card ${vi === guide.views.length - 1 ? 'active' : ''}">
+                ${v.svg()}
+                <span class="text-[11px] font-black text-sky-900 leading-tight">${v.icon} ${v.label}</span>
+                <span class="text-[10px] font-extrabold text-amber-700 leading-tight">${v.sub}</span>
+              </button>
+            `).join('')}
+          </div>
+        </div>
+        <p class="text-sm sm:text-base font-black text-sky-950 bg-white/90 rounded-2xl px-4 py-2 border-2 border-sky-200 leading-snug max-w-md">
+          💡 ${guide.shortDesc}
+        </p>
+        <div class="flex flex-wrap items-center justify-center gap-2">
+          ${guide.examples.map(ex => `<span class="px-3 py-1 rounded-full bg-white border-2 border-amber-200 font-extrabold text-xs sm:text-sm text-amber-900 shadow-sm">${ex}</span>`).join('')}
+        </div>
+        <button id="btnShowcaseSpeak" type="button"
+          class="toy-btn px-5 py-2 rounded-2xl bg-sky-500 hover:bg-sky-400 border-b-4 border-sky-700 text-white font-black text-sm flex items-center gap-1.5 shadow">
+          <span>🔊</span><span>Nghe lại mô tả</span>
+        </button>
+      `;
+
+      // Wire interactive 3D drag-to-rotate for CSS 3D cube/box
+      if (isCss3d) {
+        const vp = card.querySelector('.scene-3d-viewport');
+        const rotEl = card.querySelector('.solid-3d-rotator');
+        const btnSpin = card.querySelector('#btnSpin3d');
+        let rx = -24, ry = -35, dragging = false, sx = 0, sy = 0;
+
+        const stopSpin = () => rotEl.classList.remove('auto-spin');
+        if (btnSpin) {
+          btnSpin.addEventListener('click', (e) => {
+            e.stopPropagation();
+            rotEl.classList.add('auto-spin');
+            if (onInteractReplay) onInteractReplay(false);
+          });
+        }
+        vp.addEventListener('pointerdown', (e) => {
+          e.stopPropagation();
+          dragging = true; sx = e.clientX; sy = e.clientY;
+          stopSpin();
+          vp.setPointerCapture && vp.setPointerCapture(e.pointerId);
+          if (onInteractReplay) onInteractReplay(false);
+        });
+        vp.addEventListener('pointermove', (e) => {
+          if (!dragging) return;
+          const dx = e.clientX - sx, dy = e.clientY - sy;
+          sx = e.clientX; sy = e.clientY;
+          ry += dx * 0.9; rx -= dy * 0.9;
+          rotEl.style.transition = 'none';
+          rotEl.style.transform = `rotateX(${rx}deg) rotateY(${ry}deg)`;
+        });
+        const endDrag = () => { dragging = false; rotEl.style.transition = 'transform 0.65s cubic-bezier(0.22, 1, 0.36, 1)'; };
+        vp.addEventListener('pointerup', endDrag);
+        vp.addEventListener('pointercancel', endDrag);
+
+        card.querySelectorAll('[data-angle-idx]').forEach(btn => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const v = guide.views[Number(btn.dataset.angleIdx)];
+            stopSpin();
+            rotEl.style.transition = 'transform 0.65s cubic-bezier(0.22, 1, 0.36, 1)';
+            rotEl.style.transform = v.rot;
+            card.querySelectorAll('[data-angle-idx]').forEach(x => x.classList.remove('active'));
+            btn.classList.add('active');
+            if (onInteractReplay) onInteractReplay(false);
+          });
+        });
+      } else {
+        // Wire angle switcher for sphere / cylinder / cone / pyramid
+        const bigEl = card.querySelector('#solidAngleBig');
+        card.querySelectorAll('[data-angle-idx]').forEach(btn => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const v = guide.views[Number(btn.dataset.angleIdx)];
+            if (bigEl && v.bigSvg) {
+              bigEl.innerHTML = v.bigSvg();
+              bigEl.classList.remove('animate-pop');
+              void bigEl.offsetWidth;
+              bigEl.classList.add('animate-pop');
+            }
+            card.querySelectorAll('[data-angle-idx]').forEach(x => x.classList.remove('active'));
+            btn.classList.add('active');
+            if (onInteractReplay) onInteractReplay(false);
+          });
+        });
+      }
+    }
+
+    const spkBtn = card.querySelector('#btnShowcaseSpeak');
+    if (spkBtn) {
+      spkBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (onInteractReplay) onInteractReplay(true);
+      });
+    }
+
+    container.innerHTML = '';
+    container.appendChild(card);
+    return true;
   }
 
   // =========================================================
@@ -420,9 +787,9 @@
           () => buildShapePickQuestion('square', p2d),
           () => buildShapePickQuestion('triangle', p2d),
           () => buildShapePickQuestion('rect', p2d),
-          () => buildObjPickQuestion('ball', ['pizza', 'door', 'window'], 'Trong các đồ vật sau, vật nào có dạng giống Hình tròn?', 'obj_q_circle', 'Hình tròn', 'name_circle'),
-          () => buildObjPickQuestion('pizza', ['ball', 'door', 'window'], 'Trong các đồ vật sau, vật nào có dạng giống Hình tam giác?', 'obj_q_triangle', 'Hình tam giác', 'name_triangle'),
-          () => buildObjPickQuestion('door', ['ball', 'pizza', 'dice'], 'Trong các đồ vật sau, vật nào có dạng giống Hình chữ nhật?', 'obj_q_rect', 'Hình chữ nhật', 'name_rect'),
+          () => buildObjPickQuestion('ball', ['pizza', 'door', 'window'], 'Trong các đồ vật sau, vật nào có dạng giống Hình tròn?', 'obj_q_circle', 'Hình tròn', 'name_circle', 'circle'),
+          () => buildObjPickQuestion('pizza', ['ball', 'door', 'window'], 'Trong các đồ vật sau, vật nào có dạng giống Hình tam giác?', 'obj_q_triangle', 'Hình tam giác', 'name_triangle', 'triangle'),
+          () => buildObjPickQuestion('door', ['ball', 'pizza', 'dice'], 'Trong các đồ vật sau, vật nào có dạng giống Hình chữ nhật?', 'obj_q_rect', 'Hình chữ nhật', 'name_rect', 'rect'),
           () => buildNameShapeQuestion({ svgKind: 'circle', q: 'Nhìn hình trên màn hình: Đây là hình gì?', promptVoiceKey: 'sh_ask_2d', ans: 'Hình tròn', opts: ['Hình tròn', 'Hình vuông', 'Hình tam giác', 'Hình chữ nhật'] }),
           () => buildNameShapeQuestion({ svgKind: 'square', q: 'Hình có 4 cạnh dài bằng nhau này gọi là hình gì?', promptVoiceKey: 'sh_ask_sq_desc', ans: 'Hình vuông', opts: ['Hình vuông', 'Hình tròn', 'Hình tam giác', 'Hình chữ nhật'] }),
           () => buildNameShapeQuestion({ svgKind: 'triangle', q: 'Hình có 3 cạnh và 3 góc nhọn này là hình gì?', promptVoiceKey: 'sh_ask_tri_desc', ans: 'Hình tam giác', opts: ['Hình tam giác', 'Hình vuông', 'Hình tròn', 'Hình chữ nhật'] }),
@@ -434,9 +801,9 @@
           () => buildShapePickQuestion('cylinder', p3d),
           () => buildShapePickQuestion('cone', p3d),
           () => buildShapePickQuestion('box', p3d),
-          () => buildObjPickQuestion('dice', ['ball', 'icecream', 'can'], 'Trong các đồ vật sau, vật nào có dạng Khối lập phương?', 'obj_q_cube', 'Khối lập phương', 'name_cube'),
-          () => buildObjPickQuestion('icecream', ['dice', 'ball', 'milkbox'], 'Trong các đồ vật sau, vật nào có dạng Khối nón?', 'obj_q_cone', 'Khối nón', 'name_cone'),
-          () => buildObjPickQuestion('can', ['ball', 'dice', 'icecream'], 'Trong các đồ vật sau, vật nào có dạng Khối trụ?', 'obj_q_cylinder', 'Khối trụ', 'name_cylinder'),
+          () => buildObjPickQuestion('dice', ['ball', 'icecream', 'can'], 'Trong các đồ vật sau, vật nào có dạng Khối lập phương?', 'obj_q_cube', 'Khối lập phương', 'name_cube', 'cube'),
+          () => buildObjPickQuestion('icecream', ['dice', 'ball', 'milkbox'], 'Trong các đồ vật sau, vật nào có dạng Khối nón?', 'obj_q_cone', 'Khối nón', 'name_cone', 'cone'),
+          () => buildObjPickQuestion('can', ['ball', 'dice', 'icecream'], 'Trong các đồ vật sau, vật nào có dạng Khối trụ?', 'obj_q_cylinder', 'Khối trụ', 'name_cylinder', 'cylinder'),
           () => buildNameShapeQuestion({ svgKind: 'sphere', q: 'Nhìn khối 3D trên màn hình: Đây là khối gì?', promptVoiceKey: 'sh_ask_3d', ans: 'Khối cầu', opts: ['Khối cầu', 'Khối lập phương', 'Khối trụ', 'Khối nón'] }),
           () => buildNameShapeQuestion({ svgKind: 'cube', q: 'Nhìn khối 3D trên màn hình: Đây là khối gì?', promptVoiceKey: 'sh_ask_3d', ans: 'Khối lập phương', opts: ['Khối lập phương', 'Khối cầu', 'Khối trụ', 'Khối nón'] })
         ],
@@ -455,7 +822,7 @@
           () => buildNameShapeQuestion({ svgKind: 'pyramid', q: 'Khối giống Kim tự tháp này gọi là khối gì?', promptVoiceKey: 'sh_ask_3d', ans: 'Khối chóp', opts: ['Khối chóp', 'Khối trụ', 'Khối cầu', 'Khối hộp chữ nhật'] }),
           () => buildNameShapeQuestion({ svgKind: 'cube', q: 'Một Khối lập phương có tất cả mấy mặt hình vuông?', promptVoiceKey: 'sh_ask_cube_faces_cnt', ans: '6 mặt', opts: ['6 mặt', '4 mặt', '5 mặt', '8 mặt'] }),
           () => buildNameShapeQuestion({ svgKind: 'cylinder', q: 'Một Khối trụ (như lon sữa) có mấy mặt phẳng hình tròn?', promptVoiceKey: 'sh_ask_cyl_faces_cnt', ans: '2 mặt tròn', opts: ['2 mặt tròn', '1 mặt tròn', '4 mặt tròn', '6 mặt tròn'] }),
-          () => buildObjPickQuestion('orange', ['milkbox', 'book', 'brick'], 'Vật nào sau đây KHÔNG phải Khối hộp chữ nhật?', 'obj_q_not_box', 'Quả cam', 'obj_orange')
+          () => buildObjPickQuestion('orange', ['milkbox', 'book', 'brick'], 'Vật nào sau đây KHÔNG phải Khối hộp chữ nhật?', 'obj_q_not_box', 'Quả cam', 'obj_orange', 'box')
         ],
         5: [
           () => buildShapePickQuestion('cube', p3d),
@@ -468,8 +835,8 @@
           () => buildShapePickQuestion('cylinder', p3d),
           () => buildNameShapeQuestion({ svgKind: 'cylinder', q: 'Nếu nhìn thẳng TỪ TRÊN XUỐNG một Khối trụ đang đứng, ta thấy hình gì?', promptVoiceKey: 'sh_ask_top_cyl', ans: 'Hình tròn', opts: ['Hình tròn', 'Hình vuông', 'Hình tam giác', 'Hình chữ nhật'] }),
           () => buildNameShapeQuestion({ svgKind: 'cube', q: 'Nếu nhìn thẳng TỪ TRÊN XUỐNG một Khối lập phương, ta thấy hình gì?', promptVoiceKey: 'sh_ask_top_cube', ans: 'Hình vuông', opts: ['Hình vuông', 'Hình tròn', 'Hình tam giác', 'Hình lục giác'] }),
-          () => buildNameShapeQuestion({ emoji: '⚽  🍊  🎱  🎲', q: 'Tìm vật KHÁC LOẠI về hình khối trong các vật sau:', promptVoiceKey: 'sh_ask_odd_cube', ans: '🎲 Xúc xắc (Khối lập phương)', opts: ['🎲 Xúc xắc (Khối lập phương)', '⚽ Quả bóng', '🍊 Quả cam', '🎱 Bi da'] }),
-          () => buildNameShapeQuestion({ emoji: '🥫  🥤  🔋  🍦', q: 'Tìm vật KHÁC LOẠI về hình khối trong các vật sau:', promptVoiceKey: 'sh_ask_odd_cone', ans: '🍦 Kem ốc quế (Khối nón)', opts: ['🍦 Kem ốc quế (Khối nón)', '🥫 Lon đồ hộp', '🥤 Cốc tròn', '🔋 Cục pin'] })
+          () => buildNameShapeQuestion({ emoji: '⚽  🍊  🎱  🎲', q: 'Tìm vật KHÁC LOẠI về hình khối trong các vật sau:', promptVoiceKey: 'sh_ask_odd_cube', shapeKey: 'cube', ans: '🎲 Xúc xắc (Khối lập phương)', opts: ['🎲 Xúc xắc (Khối lập phương)', '⚽ Quả bóng', '🍊 Quả cam', '🎱 Bi da'] }),
+          () => buildNameShapeQuestion({ emoji: '🥫  🥤  🔋  🍦', q: 'Tìm vật KHÁC LOẠI về hình khối trong các vật sau:', promptVoiceKey: 'sh_ask_odd_cone', shapeKey: 'cone', ans: '🍦 Kem ốc quế (Khối nón)', opts: ['🍦 Kem ốc quế (Khối nón)', '🥫 Lon đồ hộp', '🥤 Cốc tròn', '🔋 Cục pin'] })
         ]
       };
       const pool = banks[tier] || banks[1];
@@ -1466,11 +1833,11 @@
     showToast._t = setTimeout(() => els.feedbackToast.classList.add('hidden'), 2600);
   }
 
-  function syncNextBtn(unlocked) {
+  function syncNextBtn(unlocked, customLabel = null) {
     els.btnNextQuestion.disabled = !unlocked;
     if (unlocked) {
       els.btnNextQuestion.className = 'toy-btn shine-3d next-q-btn-3d px-8 py-3.5 rounded-2xl font-black text-lg sm:text-xl bg-gradient-to-b from-amber-300 via-amber-400 to-orange-500 text-amber-950 border-b-4 border-amber-700';
-      els.btnNextQuestion.textContent = '➡️ Câu tiếp theo (tự qua sau 3 giây)';
+      els.btnNextQuestion.textContent = customLabel || '➡️ Câu tiếp theo (tự qua sau 3 giây)';
     } else {
       els.btnNextQuestion.className = 'toy-btn px-7 py-3.5 rounded-2xl font-black text-lg sm:text-xl bg-slate-200 text-slate-500 border-b-4 border-slate-300 cursor-not-allowed';
       els.btnNextQuestion.textContent = '🔒 Trả lời đúng để qua câu';
@@ -1852,18 +2219,38 @@
       playCorrectJingle(); playApplause(1.4);
       if (typeof confetti === 'function') confetti({ particleCount: 55, spread: 70, origin: { y: 0.65 } });
 
-      if (isShapeQ && q.answerVoiceKey && VOICE_CLIPS[q.answerVoiceKey]) {
+      if (isShapeQ && q.shapeKey && SHAPE_GUIDE[q.shapeKey]) {
+        const guide = SHAPE_GUIDE[q.shapeKey];
+        const scheduleShowcaseNext = (ms) => {
+          clearAutoNext();
+          state.autoNextTimer = setTimeout(() => goNextQuestion(true), ms);
+        };
+        const playShapeExplainVoice = (fullSeq = true) => {
+          const seq = fullSeq
+            ? ['sh_here_is', q.answerVoiceKey, ...(q.shapeConfirmVoice && VOICE_CLIPS[q.shapeConfirmVoice] ? [q.shapeConfirmVoice] : []), guide.descVoice]
+            : [guide.descVoice];
+          playVoiceSeq(seq.filter(k => k && VOICE_CLIPS[k]), () => scheduleShowcaseNext(6500));
+        };
+        renderShapeShowcase(els.visualStage, q.shapeKey, (replayAudio) => {
+          if (replayAudio) playShapeExplainVoice(false);
+          else scheduleShowcaseNext(9000);
+        });
+        syncNextBtn(true, '➡️ Câu tiếp theo (xem xong bấm qua nhé!)');
+        playShapeExplainVoice(true);
+      } else if (isShapeQ && q.answerVoiceKey && VOICE_CLIPS[q.answerVoiceKey]) {
         const seq = ['sh_here_is', q.answerVoiceKey];
         if (q.shapeConfirmVoice && VOICE_CLIPS[q.shapeConfirmVoice]) seq.push(q.shapeConfirmVoice);
         seq.push(pick(['praise_1', 'praise_2', 'praise_3']));
         playVoiceSeq(seq);
+        syncNextBtn(true);
+        clearAutoNext();
+        state.autoNextTimer = setTimeout(() => goNextQuestion(true), AUTO_NEXT_DELAY_MS);
       } else {
         playVoiceSeq([pick(['praise_1', 'praise_2', 'praise_3'])]);
+        syncNextBtn(true);
+        clearAutoNext();
+        state.autoNextTimer = setTimeout(() => goNextQuestion(true), AUTO_NEXT_DELAY_MS);
       }
-
-      syncNextBtn(true);
-      clearAutoNext();
-      state.autoNextTimer = setTimeout(() => goNextQuestion(true), AUTO_NEXT_DELAY_MS);
     } else {
       state.wrongAttempts++;
       if (btnEl) { btnEl.classList.add('animate-shake', 'opacity-65'); setTimeout(() => btnEl.classList.remove('animate-shake'), 450); }

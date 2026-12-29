@@ -101,7 +101,7 @@ window.CAUHINH_60_NGAY = {
   "2": {
     "title": "Gộp tròn 10 & Nhận biết Hình – Vật thể – Khối",
     "shortTitle": "Gộp tròn 10 & Nhận biết Hì…",
-    "subtitle": "Nâng cấp từ Ngày 01: Gộp tròn 10, so sánh phạm vi 15 & nhận biết hình phẳng, vật thể, khối 3D!",
+    "subtitle": "5 câu mỗi chặng: Gộp tròn 10, so sánh phạm vi 15 & khám phá hình 2D, khối 3D nhiều góc nhìn!",
     "icon": "🔟",
     "file": "ngay-02.html",
     "ready": true,
