@@ -1264,7 +1264,7 @@
                 statusBadge = `<span class="px-2 py-0.5 rounded-full bg-white/30 text-white font-black text-[10px]">🔓 Vào học</span>`;
               }
               footerStatus = prog.doneStages > 0
-                ? (dayNum === 1 ? `Tiến độ: ${prog.doneStages}/${prog.totalStages} ⭐` : `Phần: ${prog.doneStages}/${prog.totalStages} ⭐`)
+                ? (d === 1 ? `Tiến độ: ${prog.doneStages}/${prog.totalStages} ⭐` : `Phần: ${prog.doneStages}/${prog.totalStages} ⭐`)
                 : 'Vào học ngay ➡️';
             } else {
               // Unlocked (by date or parent preview), waiting for file ngay-XX.html
